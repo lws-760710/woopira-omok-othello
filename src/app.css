@@ -47,7 +47,7 @@ button { font: inherit; }
 .btn.ghost { background: transparent; box-shadow: none; }
 
 .game {
-  max-width: 680px;
+  max-width: 800px;
   margin: 0 auto;
   padding: 8px 12px 24px;
   display: flex;
