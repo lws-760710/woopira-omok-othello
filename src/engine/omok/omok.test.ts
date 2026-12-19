@@ -63,12 +63,12 @@ describe('오목 기본', () => {
     expect(s.result.kind).toBe('playing');
   });
 
-  it('장목(6목)은 기본 규칙에서 승리, 옵션을 끄면 승리 아님', () => {
+  it('장목(6목)은 기본 규칙(국내 일반룰)에서 승리가 아니고, 옵션으로 허용할 수 있다', () => {
     const rows = ['XXX.XX'];
-    const on = playOmok(fromDiagram(rows), { x: 3, y: 0 });
-    expect(on.result.kind).toBe('win');
-    const off = playOmok(fromDiagram(rows, { allowOverline: false }), { x: 3, y: 0 });
+    const off = playOmok(fromDiagram(rows), { x: 3, y: 0 });
     expect(off.result.kind).toBe('playing');
+    const on = playOmok(fromDiagram(rows, { allowOverline: true }), { x: 3, y: 0 });
+    expect(on.result.kind).toBe('win');
   });
 
   it('무르기', () => {
@@ -177,6 +177,24 @@ describe('쌍삼 금지', () => {
       '...XXXX........',
     ]);
     expect(checkOmokMove(s, { x: 7, y: 7 })).toBeNull();
+  });
+
+  it('채우면 6목이 되는 삼은 열린 삼으로 세지 않는다 (장목 불인정일 때)', () => {
+    const s = fromDiagram([
+      '...............',
+      '...............',
+      '...............',
+      '...............',
+      '...............',
+      '.......X.......',
+      '.......X.......',
+      '.....XX..X.....',
+    ]);
+    // (7,7)에 두면 세로 삼 + 가로 .XXX.X
+    // 가로를 열린 4로 만들 후보는 (4,7)뿐인데, 그 4의 오른쪽 끝(8,7)을 채우면 (9,7)과 이어져 6목 → 열린 4 아님
+    // 장목 불인정이면 가로는 삼이 아니므로 쌍삼 아님. 장목 인정이면 쌍삼
+    expect(isDoubleThree(s, { x: 7, y: 7 })).toBe(false);
+    expect(isDoubleThree({ ...s, rules: { ...s.rules, allowOverline: true } }, { x: 7, y: 7 })).toBe(true);
   });
 
   it('옵션으로 끌 수 있다', () => {

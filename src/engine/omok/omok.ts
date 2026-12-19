@@ -3,7 +3,7 @@ import { type Cell, type Point, type Stone, LINE_DIRECTIONS, opponent } from '..
 /**
  * 오목 규칙 엔진 (흑백스톤 기본룰 = "쉬운 일반룰")
  * - 15x15 판, 흑 선공
- * - 가로/세로/대각선으로 5개 이상 이으면 승리 (장목 허용, 옵션으로 끌 수 있음)
+ * - 가로/세로/대각선으로 정확히 5개를 이으면 승리 (국내 일반룰: 6목 이상은 승리 아님, 옵션으로 허용 가능)
  * - 쌍삼(3-3) 금지: 흑·백 모두 적용 (옵션)
  *   단, 그 수로 바로 5목이 완성되면 금수가 아니다.
  * - 판이 가득 차면 무승부
@@ -15,13 +15,13 @@ export const OMOK_SIZE = 15;
 export interface OmokRules {
   /** 쌍삼 금지 (기본 true) */
   forbidDoubleThree: boolean;
-  /** 6목 이상도 승리로 인정 (기본 true) */
+  /** 6목 이상도 승리로 인정 (기본 false = 국내 일반룰) */
   allowOverline: boolean;
 }
 
 export const DEFAULT_OMOK_RULES: OmokRules = {
   forbidDoubleThree: true,
-  allowOverline: true,
+  allowOverline: false,
 };
 
 export type OmokResult =
@@ -81,7 +81,7 @@ function findFive(b: { size: number; board: readonly Cell[] }, p: Point, color: 
  * 열린 삼 = 빈 칸 하나를 더 채우면 양쪽이 열린 4(열린 사, 막을 수 없는 4)가 되는 3.
  * 띈 삼(●●_●)도 포함된다.
  */
-function isOpenThreeInDirection(b: { size: number; board: Cell[] }, p: Point, d: Point, color: Stone): boolean {
+function isOpenThreeInDirection(b: { size: number; board: Cell[] }, p: Point, d: Point, color: Stone, rules: OmokRules): boolean {
   for (let k = -4; k <= 4; k++) {
     if (k === 0) continue;
     const q = { x: p.x + d.x * k, y: p.y + d.y * k };
@@ -97,6 +97,12 @@ function isOpenThreeInDirection(b: { size: number; board: Cell[] }, p: Point, d:
       const before = { x: first.x - d.x, y: first.y - d.y };
       const after = { x: last.x + d.x, y: last.y + d.y };
       openFour = at(b, before.x, before.y) === null && at(b, after.x, after.y) === null;
+      // 장목이 승리가 아니면, 끝을 채웠을 때 6목이 되는 쪽은 5목 자리가 아니다
+      if (openFour && !rules.allowOverline) {
+        const before2 = at(b, before.x - d.x, before.y - d.y);
+        const after2 = at(b, after.x + d.x, after.y + d.y);
+        openFour = before2 !== color && after2 !== color;
+      }
     }
     b.board[qi] = null;
     if (openFour) return true;
@@ -112,7 +118,7 @@ export function isDoubleThree(state: OmokState, p: Point, color: Stone = state.t
   if (findFive(b, p, color, state.rules)) return false;
   let threes = 0;
   for (const d of LINE_DIRECTIONS) {
-    if (isOpenThreeInDirection(b, p, d, color)) threes++;
+    if (isOpenThreeInDirection(b, p, d, color, state.rules)) threes++;
     if (threes >= 2) return true;
   }
   return false;

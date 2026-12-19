@@ -75,7 +75,7 @@ export function OmokGame({ onBack }: { onBack: () => void }) {
           onPlay={onPlay}
         />
       }
-      footer={<p className="hint">5개를 먼저 이으면 승리 · 쌍삼(3-3) 금지 (X 표시)</p>}
+      footer={<p className="hint">정확히 5개를 먼저 이으면 승리 (6목은 무효) · 쌍삼(3-3) 금지 (X 표시)</p>}
     />
   );
 }
