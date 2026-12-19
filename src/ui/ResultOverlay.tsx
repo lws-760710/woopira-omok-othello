@@ -5,6 +5,8 @@ export interface ResultInfo {
   tone: 'win' | 'lose' | 'draw';
   title: string;
   subtitle?: string;
+  /** 승급 같은 추가 알림 */
+  badge?: string;
 }
 
 const CONFETTI_COLORS = ['#ff6b6b', '#ffd43b', '#69db7c', '#4dabf7', '#da77f2', '#ffa94d'];
@@ -66,6 +68,7 @@ export function ResultOverlay({ result, onRetry }: { result: ResultInfo; onRetry
         <div className="result-emoji">{emoji}</div>
         <div className="result-title">{result.title}</div>
         {result.subtitle && <div className="result-sub">{result.subtitle}</div>}
+        {result.badge && <div className="result-badge">{result.badge}</div>}
         <div className="result-actions">
           <button className="btn big primary" onClick={onRetry} autoFocus>
             {result.tone === 'lose' ? '다시 도전' : '한 판 더'}

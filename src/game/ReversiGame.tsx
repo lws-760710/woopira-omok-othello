@@ -9,6 +9,8 @@ import type { ResultInfo } from '../ui/ResultOverlay';
 import { playSound } from '../ui/sound';
 import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
+import { useRecordResult } from './useRecordResult';
+import { rankName } from '../stats/rank';
 
 const realMoves = (s: ReversiState) => s.moves.filter((m) => m !== null).length;
 
@@ -17,6 +19,7 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
   const [state, setState] = useState(() => createReversi());
   const [showHints, setShowHints] = useState(true);
   const ai = config.ai;
+  const [gameId, setGameId] = useState(0);
   const playing = state.result.kind === 'playing';
   const aiTurn = !!ai && playing && state.turn === ai.color;
   const hints = playing && showHints && !aiTurn ? getLegalMoves(state, state.turn) : [];
@@ -80,7 +83,9 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
 
   const levelName = ai ? `AI ${AI_LEVEL_NAMES[ai.level]}` : '';
   const scoreText = `흑 ${black} : 백 ${white}`;
-  const result: ResultInfo | null =
+  const outcome = r.kind === 'playing' ? null : r.kind === 'draw' ? 'draw' : ai && r.winner === ai.color ? 'lose' : 'win';
+  const rankChange = useRecordResult('reversi', config, outcome, gameId);
+  const baseResult: ResultInfo | null =
     r.kind === 'win'
       ? ai
         ? r.winner === ai.color
@@ -91,16 +96,31 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
         ? { tone: 'draw', title: '무승부', subtitle: scoreText }
         : null;
 
+  const result: ResultInfo | null =
+    baseResult && rankChange
+      ? {
+          ...baseResult,
+          badge: rankChange.promoted
+            ? `🎖️ 승급! ${rankName(rankChange.after.step)}`
+            : rankChange.capped && outcome === 'win'
+              ? '더 높은 급은 한 단계 위 난이도에서!'
+              : undefined,
+        }
+      : baseResult;
+
   return (
     <GameLayout
       result={result}
-      resultKey={state.moves.length}
+      resultKey={`${gameId}-${state.moves.length}`}
       title={ai ? `리버시 · AI ${AI_LEVEL_NAMES[ai.level]}` : '리버시 · 2인'}
       status={status}
       onBack={onBack}
       canUndo={humanCanUndo}
       onUndo={undo}
-      onRestart={() => setState(createReversi())}
+      onRestart={() => {
+        setGameId((g) => g + 1);
+        setState(createReversi());
+      }}
       board={
         <BoardCanvas
           size={state.size}
