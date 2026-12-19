@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import type { Stone } from '../engine/common/types';
+import { ResultOverlay, type ResultInfo } from './ResultOverlay';
 
 export const stoneName = (s: Stone) => (s === 'black' ? '흑' : '백');
 
@@ -29,6 +30,10 @@ export function GameLayout(props: {
   onRestart: () => void;
   canUndo: boolean;
   footer?: ReactNode;
+  /** 게임이 끝났으면 결과 창 내용 */
+  result?: ResultInfo | null;
+  /** 결과가 새로 날 때마다 바뀌는 값 (결과 창 다시 띄우기용) */
+  resultKey?: string | number;
 }) {
   return (
     <div className="game">
@@ -52,6 +57,7 @@ export function GameLayout(props: {
         </button>
       </div>
       {props.footer}
+      {props.result && <ResultOverlay key={props.resultKey} result={props.result} onRetry={props.onRestart} />}
     </div>
   );
 }

@@ -23,3 +23,10 @@ export function makeRng(seed = Date.now()): Rng {
     return s / 0x100000000;
   };
 }
+
+/** 받침에 따라 '을/를'을 붙인다 (예: 초급을, 고수를) */
+export function withObjectParticle(word: string): string {
+  const code = word.charCodeAt(word.length - 1) - 0xac00;
+  const hasBatchim = code >= 0 && code <= 11171 && code % 28 !== 0;
+  return word + (hasBatchim ? '을' : '를');
+}

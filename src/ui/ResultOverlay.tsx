@@ -1,0 +1,80 @@
+import { useEffect, useMemo, useState } from 'react';
+import { playSound } from './sound';
+
+export interface ResultInfo {
+  tone: 'win' | 'lose' | 'draw';
+  title: string;
+  subtitle?: string;
+}
+
+const CONFETTI_COLORS = ['#ff6b6b', '#ffd43b', '#69db7c', '#4dabf7', '#da77f2', '#ffa94d'];
+
+/**
+ * 게임이 끝나면 화면 가운데 크게 뜨는 결과 창.
+ * 승리줄을 먼저 볼 수 있게 조금 늦게 뜨고, 승리면 색종이가 떨어진다.
+ * 결과가 바뀔 때마다 새로 그리도록 부모에서 key를 바꿔 준다.
+ */
+export function ResultOverlay({ result, onRetry }: { result: ResultInfo; onRetry: () => void }) {
+  const [visible, setVisible] = useState(false);
+  const [closed, setClosed] = useState(false);
+
+  useEffect(() => {
+    const t = setTimeout(() => {
+      setVisible(true);
+      playSound(result.tone === 'win' ? 'victory' : result.tone === 'lose' ? 'lose' : 'draw');
+    }, 700);
+    return () => clearTimeout(t);
+  }, [result.tone]);
+
+  const confetti = useMemo(
+    () =>
+      Array.from({ length: 70 }, (_, i) => ({
+        left: Math.random() * 100,
+        delay: Math.random() * 0.8,
+        duration: 2.2 + Math.random() * 1.6,
+        color: CONFETTI_COLORS[i % CONFETTI_COLORS.length],
+        size: 8 + Math.random() * 8,
+        round: Math.random() < 0.3,
+      })),
+    [],
+  );
+
+  if (!visible || closed) return null;
+  const emoji = result.tone === 'win' ? '🏆' : result.tone === 'lose' ? '🍵' : '🤝';
+
+  return (
+    <div className="result-backdrop" role="dialog" aria-modal="true" aria-label={result.title}>
+      {result.tone === 'win' && (
+        <div className="confetti" aria-hidden="true">
+          {confetti.map((c, i) => (
+            <span
+              key={i}
+              style={{
+                left: `${c.left}%`,
+                width: c.size,
+                height: c.round ? c.size : c.size * 0.45,
+                borderRadius: c.round ? '50%' : 2,
+                background: c.color,
+                animationDelay: `${c.delay}s`,
+                animationDuration: `${c.duration}s`,
+              }}
+            />
+          ))}
+        </div>
+      )}
+      <div className={`result-card ${result.tone}`}>
+        <div className="result-emoji">{emoji}</div>
+        <div className="result-title">{result.title}</div>
+        {result.subtitle && <div className="result-sub">{result.subtitle}</div>}
+        <div className="result-actions">
+          <button className="btn big primary" onClick={onRetry} autoFocus>
+            {result.tone === 'lose' ? '다시 도전' : '한 판 더'}
+          </button>
+          <button className="btn ghost" onClick={() => setClosed(true)}>
+            판 보기
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
