@@ -1,0 +1,63 @@
+:root {
+  font-family: 'Pretendard', 'Apple SD Gothic Neo', 'Noto Sans KR', system-ui, sans-serif;
+  color: #2b2118;
+  background: #f6efe4;
+  font-size: 18px; /* 큰 글씨: 40~60대 타겟 */
+}
+* { box-sizing: border-box; }
+body { margin: 0; }
+button { font: inherit; }
+
+.menu {
+  min-height: 100dvh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 14px;
+  padding: 24px;
+}
+.menu h1 { font-size: 2.6rem; margin: 0; letter-spacing: 0.05em; }
+.subtitle { margin: 0 0 18px; color: #7a6450; font-size: 1.2rem; }
+.maker { margin-top: 24px; font-size: 0.8rem; color: #a08b77; }
+
+.btn {
+  border: 0;
+  border-radius: 12px;
+  padding: 12px 20px;
+  background: #fff;
+  color: inherit;
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.12);
+  cursor: pointer;
+  min-height: 48px; /* 손가락 터치 영역 */
+}
+.btn:disabled { opacity: 0.4; cursor: default; }
+.btn:not(:disabled):active { transform: translateY(1px); }
+.btn.big {
+  width: min(320px, 90vw);
+  font-size: 1.5rem;
+  font-weight: 700;
+  padding: 18px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  background: linear-gradient(#fffaf2, #f1e2c8);
+}
+.btn.big small { font-size: 0.85rem; font-weight: 400; color: #7a6450; }
+.btn.ghost { background: transparent; box-shadow: none; }
+
+.game {
+  max-width: 680px;
+  margin: 0 auto;
+  padding: 8px 12px 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.game-header { display: flex; align-items: center; justify-content: space-between; }
+.game-header h2 { margin: 0; font-size: 1.4rem; }
+.status { text-align: center; font-size: 1.25rem; font-weight: 600; min-height: 1.6em; }
+.score { margin-left: 10px; font-weight: 400; white-space: nowrap; }
+.controls { display: flex; gap: 12px; justify-content: center; }
+.controls .btn { flex: 1; max-width: 200px; }
+.hint { text-align: center; color: #7a6450; font-size: 0.95rem; margin: 0; }

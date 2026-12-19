@@ -1,0 +1,44 @@
+/**
+ * 효과음 (배경음악 없음). 외부 음원 파일 없이 Web Audio로 짧은 "딱" 소리를 합성한다.
+ * 나중에 직접 녹음한 파일로 바꾸기 쉽도록 play 함수 하나로만 노출.
+ */
+let ctx: AudioContext | null = null;
+let muted = false;
+
+export function setMuted(m: boolean) {
+  muted = m;
+}
+export function isMuted() {
+  return muted;
+}
+
+export type SoundName = 'place' | 'flip' | 'win' | 'error';
+
+export function playSound(name: SoundName) {
+  if (muted || typeof window === 'undefined') return;
+  try {
+    ctx ??= new AudioContext();
+    const now = ctx.currentTime;
+    const tone = (freq: number, start: number, dur: number, type: OscillatorType, vol: number) => {
+      const o = ctx!.createOscillator();
+      const g = ctx!.createGain();
+      o.type = type;
+      o.frequency.setValueAtTime(freq, now + start);
+      g.gain.setValueAtTime(vol, now + start);
+      g.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
+      o.connect(g).connect(ctx!.destination);
+      o.start(now + start);
+      o.stop(now + start + dur);
+    };
+    if (name === 'place') tone(520, 0, 0.08, 'triangle', 0.35);
+    else if (name === 'flip') tone(760, 0, 0.06, 'sine', 0.2);
+    else if (name === 'error') tone(180, 0, 0.15, 'square', 0.08);
+    else {
+      tone(523, 0, 0.18, 'triangle', 0.3);
+      tone(659, 0.12, 0.18, 'triangle', 0.3);
+      tone(784, 0.24, 0.35, 'triangle', 0.3);
+    }
+  } catch {
+    // 오디오를 못 쓰는 환경이면 조용히 무시
+  }
+}
