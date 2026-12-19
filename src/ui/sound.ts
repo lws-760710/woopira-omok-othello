@@ -1,36 +1,61 @@
 /**
- * 효과음 (배경음악 없음). 외부 음원 파일 없이 Web Audio로 짧은 "딱" 소리를 합성한다.
+ * 효과음. 외부 음원 파일 없이 Web Audio로 짧은 소리를 합성한다 (저작권 걱정 없음).
  * 나중에 직접 녹음한 파일로 바꾸기 쉽도록 play 함수 하나로만 노출.
  */
 let ctx: AudioContext | null = null;
-let muted = false;
+let muted = (() => {
+  try {
+    return localStorage.getItem('hbs.sfx') === 'off';
+  } catch {
+    return false;
+  }
+})();
+
+/** 효과음과 배경음악이 함께 쓰는 오디오 엔진 */
+export function audioContext(): AudioContext | null {
+  if (typeof window === 'undefined') return null;
+  try {
+    ctx ??= new AudioContext();
+    return ctx;
+  } catch {
+    return null;
+  }
+}
 
 export function setMuted(m: boolean) {
   muted = m;
+  try {
+    localStorage.setItem('hbs.sfx', m ? 'off' : 'on');
+  } catch {
+    // 무시
+  }
 }
 export function isMuted() {
   return muted;
 }
 
-export type SoundName = 'place' | 'flip' | 'win' | 'error' | 'victory' | 'lose' | 'draw';
+export type SoundName = 'place' | 'flip' | 'win' | 'error' | 'victory' | 'lose' | 'draw' | 'tick';
 
 export function playSound(name: SoundName) {
   if (muted || typeof window === 'undefined') return;
   try {
-    ctx ??= new AudioContext();
-    const now = ctx.currentTime;
+    const ac = audioContext();
+    if (!ac) return;
+    void ac.resume();
+    const now = ac.currentTime;
     const tone = (freq: number, start: number, dur: number, type: OscillatorType, vol: number) => {
-      const o = ctx!.createOscillator();
-      const g = ctx!.createGain();
+      const o = ac.createOscillator();
+      const g = ac.createGain();
       o.type = type;
       o.frequency.setValueAtTime(freq, now + start);
       g.gain.setValueAtTime(vol, now + start);
       g.gain.exponentialRampToValueAtTime(0.001, now + start + dur);
-      o.connect(g).connect(ctx!.destination);
+      o.connect(g).connect(ac.destination);
       o.start(now + start);
       o.stop(now + start + dur);
     };
-    if (name === 'place') tone(520, 0, 0.08, 'triangle', 0.35);
+    if (name === 'tick') tone(1200, 0, 0.05, 'square', 0.06);
+    else if (name === 'place') tone(520, 0, 0.08, 'triangle', 0.35);
     else if (name === 'flip') tone(760, 0, 0.06, 'sine', 0.2);
     else if (name === 'error') tone(180, 0, 0.15, 'square', 0.08);
     else if (name === 'win') {

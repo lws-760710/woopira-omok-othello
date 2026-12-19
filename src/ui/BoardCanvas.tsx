@@ -36,7 +36,7 @@ export function BoardCanvas(props: BoardCanvasProps) {
     if (!canvas || !wrap) return;
     const draw = () => {
       // 가로 폭과 화면 높이(제목·버튼 자리 제외) 중 작은 쪽에 맞춰 최대한 크게
-      const css = Math.max(240, Math.min(wrap.clientWidth, 760, window.innerHeight - 230));
+      const css = Math.max(240, Math.min(wrap.clientWidth, 760, window.innerHeight - (window.innerWidth >= 900 ? 200 : 250)));
       const dpr = window.devicePixelRatio || 1;
       canvas.style.width = `${css}px`;
       canvas.style.height = `${css}px`;
@@ -60,7 +60,7 @@ export function BoardCanvas(props: BoardCanvasProps) {
   };
 
   return (
-    <div ref={wrapRef} style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
+    <div ref={wrapRef} className="board-wrap" style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
       <canvas
         ref={canvasRef}
         onPointerUp={handlePointer}
