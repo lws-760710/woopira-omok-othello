@@ -262,7 +262,7 @@ button { font: inherit; }
   .side-players { display: flex; flex-direction: column; gap: 6px; }
   .side-col { padding-top: 0; width: 300px; }
 }
-.player-timer { font-size: 0.95rem; font-weight: 700; color: #2b2118; font-variant-numeric: tabular-nums; }
+.player-timer { white-space: nowrap; font-size: 0.95rem; font-weight: 700; color: #2b2118; font-variant-numeric: tabular-nums; }
 .player-timer.urgent { color: #e03131; animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.45; } }
 .welcome-input { width: 100%; margin-top: 14px; font: inherit; font-size: 1.3rem; text-align: center; padding: 12px; border-radius: 12px; border: 2px solid #e6d6bd; }
@@ -275,3 +275,14 @@ button { font: inherit; }
   .logo span { display: none; }
   .sound-toggle { font-size: 0.85rem; padding: 6px 6px; min-height: 40px; }
 }
+/* ---- 대국 화면 오른쪽 정보란 ---- */
+.match-info { background: #fffaf2; border-radius: 14px; padding: 12px 14px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.08); display: flex; flex-direction: column; gap: 10px; }
+.match-info section { display: flex; flex-direction: column; gap: 4px; }
+.match-info section + section { border-top: 1px solid #efe2cd; padding-top: 10px; }
+.mi-title { font-weight: 800; font-size: 1.05rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.mi-row { display: flex; justify-content: space-between; gap: 8px; font-size: 0.95rem; }
+.mi-row span { color: #7a6450; }
+.mi-row b { text-align: right; font-variant-numeric: tabular-nums; }
+.mi-note { margin: 0; font-size: 0.82rem; color: #8a7460; }
+.mi-bar { height: 8px; border-radius: 999px; background: #efe2cd; overflow: hidden; }
+.mi-bar span { display: block; height: 100%; background: linear-gradient(90deg, #f0b429, #e07b00); border-radius: 999px; }

@@ -15,6 +15,7 @@ import { rankName } from '../stats/rank';
 import { loadStats } from '../stats/stats';
 import { loadNickname } from '../profile';
 import type { PlayerInfo } from '../ui/GameLayout';
+import { MatchInfo } from '../ui/MatchInfo';
 import { opponent as other } from '../engine/common/types';
 
 /** 오목: AI 대전 또는 로컬 2인 대전 */
@@ -137,6 +138,7 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
   return (
     <GameLayout
       players={players}
+      info={<MatchInfo game="omok" level={ai?.level} ranked={ranked} />}
       thinking={thinking}
       result={result}
       resultKey={`${gameId}-${state.moves.length}`}

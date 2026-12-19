@@ -71,6 +71,8 @@ export function GameLayout(props: {
   /** 위(상대)·아래(나) 플레이어 */
   players?: { top: PlayerInfo; bottom: PlayerInfo };
   thinking?: boolean;
+  /** 오른쪽 정보란 (상대·내 전적 등) */
+  info?: ReactNode;
 }) {
   return (
     <div className="game">
@@ -106,6 +108,7 @@ export function GameLayout(props: {
               새 게임
             </button>
           </div>
+          {props.info}
           {props.footer}
         </aside>
       </div>

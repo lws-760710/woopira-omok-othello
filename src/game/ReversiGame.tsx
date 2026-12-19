@@ -15,6 +15,7 @@ import { rankName } from '../stats/rank';
 import { loadStats } from '../stats/stats';
 import { loadNickname } from '../profile';
 import type { PlayerInfo } from '../ui/GameLayout';
+import { MatchInfo } from '../ui/MatchInfo';
 import { opponent as other } from '../engine/common/types';
 
 const realMoves = (s: ReversiState) => s.moves.filter((m) => m !== null).length;
@@ -140,6 +141,7 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
   return (
     <GameLayout
       players={players}
+      info={<MatchInfo game="reversi" level={ai?.level} ranked={ranked} />}
       thinking={thinking}
       result={result}
       resultKey={`${gameId}-${state.moves.length}`}
