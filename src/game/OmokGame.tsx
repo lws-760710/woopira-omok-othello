@@ -8,12 +8,15 @@ import type { ResultInfo } from '../ui/ResultOverlay';
 import { playSound } from '../ui/sound';
 import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
+import { useRecordResult } from './useRecordResult';
+import { rankName } from '../stats/rank';
 
 /** 오목: AI 대전 또는 로컬 2인 대전 */
 export function OmokGame({ onBack, config }: { onBack: () => void; config: MatchConfig }) {
   const [state, setState] = useState(() => createOmok());
   const [message, setMessage] = useState<string | null>(null);
   const ai = config.ai;
+  const [gameId, setGameId] = useState(0);
   const playing = state.result.kind === 'playing';
   const aiTurn = !!ai && playing && state.turn === ai.color;
 
@@ -76,7 +79,9 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
     );
 
   const levelName = ai ? `AI ${AI_LEVEL_NAMES[ai.level]}` : '';
-  const result: ResultInfo | null =
+  const outcome = r.kind === 'playing' ? null : r.kind === 'draw' ? 'draw' : ai && r.winner === ai.color ? 'lose' : 'win';
+  const rankChange = useRecordResult('omok', config, outcome, gameId);
+  const baseResult: ResultInfo | null =
     r.kind === 'win'
       ? ai
         ? r.winner === ai.color
@@ -87,16 +92,29 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
         ? { tone: 'draw', title: '무승부', subtitle: '판이 가득 찼어요' }
         : null;
 
+  const result: ResultInfo | null =
+    baseResult && rankChange
+      ? {
+          ...baseResult,
+          badge: rankChange.promoted
+            ? `🎖️ 승급! ${rankName(rankChange.after.step)}`
+            : rankChange.capped && outcome === 'win'
+              ? '더 높은 급은 한 단계 위 난이도에서!'
+              : undefined,
+        }
+      : baseResult;
+
   return (
     <GameLayout
       result={result}
-      resultKey={state.moves.length}
+      resultKey={`${gameId}-${state.moves.length}`}
       title={ai ? `오목 · AI ${AI_LEVEL_NAMES[ai.level]}` : '오목 · 2인'}
       status={status}
       onBack={onBack}
       canUndo={state.moves.length > (ai && ai.color === 'black' ? 1 : 0) && !aiTurn}
       onUndo={undo}
       onRestart={() => {
+        setGameId((g) => g + 1);
         setState(createOmok(state.rules));
         setMessage(null);
       }}

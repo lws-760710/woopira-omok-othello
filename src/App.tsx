@@ -4,11 +4,14 @@ import type { Stone } from './engine/common/types';
 import { OmokGame } from './game/OmokGame';
 import { ReversiGame } from './game/ReversiGame';
 import type { MatchConfig } from './game/types';
+import { MyInfo } from './ui/MyInfo';
 import { isMuted, setMuted } from './ui/sound';
+import { loadStats } from './stats/stats';
+import { rankName } from './stats/rank';
 import './app.css';
 
 type GameKind = 'omok' | 'reversi';
-type Screen = { name: 'menu' } | { name: 'setup'; game: GameKind } | { name: 'play'; game: GameKind; config: MatchConfig };
+type Screen = { name: 'menu' } | { name: 'me' } | { name: 'setup'; game: GameKind } | { name: 'play'; game: GameKind; config: MatchConfig };
 
 const GAME_NAMES: Record<GameKind, string> = { omok: '오목', reversi: '리버시' };
 const LEVELS: AiLevel[] = [1, 2, 3, 4, 5];
@@ -17,11 +20,13 @@ export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'menu' });
   const [muted, setMutedState] = useState(isMuted());
   const menu = () => setScreen({ name: 'menu' });
+  const stats = loadStats();
 
   if (screen.name === 'play') {
     const back = () => setScreen({ name: 'setup', game: screen.game });
     return screen.game === 'omok' ? <OmokGame onBack={back} config={screen.config} /> : <ReversiGame onBack={back} config={screen.config} />;
   }
+  if (screen.name === 'me') return <MyInfo onBack={menu} />;
   if (screen.name === 'setup') {
     return <Setup game={screen.game} onBack={menu} onStart={(config) => setScreen({ name: 'play', game: screen.game, config })} />;
   }
@@ -36,6 +41,12 @@ export default function App() {
           <small>AI 대전 · 2인 대전</small>
         </button>
       ))}
+      <button className="btn big" onClick={() => setScreen({ name: 'me' })}>
+        내 정보
+        <small>
+          오목 {rankName(stats.omok.rank.step)} · 리버시 {rankName(stats.reversi.rank.step)}
+        </small>
+      </button>
       <button
         className="btn ghost"
         onClick={() => {
