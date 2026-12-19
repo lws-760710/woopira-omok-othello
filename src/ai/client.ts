@@ -21,8 +21,11 @@ function getWorker(): Worker {
 
 type WithoutId<T> = T extends unknown ? Omit<T, 'id'> : never;
 
-/** AI에게 수를 물어본다. minDelayMs만큼은 기다려서 사람이 생각하는 듯한 템포를 준다 */
-export function askAi(req: WithoutId<AiRequest>, minDelayMs = 350): Promise<Point | null> {
+/** AI가 두기 전 최소 대기 시간: 내 수를 눈으로 확인할 여유를 주려고 0.9~1.4초 사이에서 무작위 */
+export const randomThinkDelay = () => 900 + Math.random() * 500;
+
+/** AI에게 수를 물어본다. 계산이 빨라도 minDelayMs만큼은 기다려 사람이 생각하는 듯한 템포를 준다 */
+export function askAi(req: WithoutId<AiRequest>, minDelayMs = randomThinkDelay()): Promise<Point | null> {
   const id = nextId++;
   const started = performance.now();
   return new Promise((resolve) => {
