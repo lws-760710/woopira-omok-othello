@@ -1,32 +1,41 @@
 import { useState } from 'react';
+import { AI_LEVEL_NAMES, type AiLevel } from './ai/random';
+import type { Stone } from './engine/common/types';
 import { OmokGame } from './game/OmokGame';
 import { ReversiGame } from './game/ReversiGame';
+import type { MatchConfig } from './game/types';
 import { isMuted, setMuted } from './ui/sound';
 import './app.css';
 
-type Screen = 'menu' | 'omok' | 'reversi';
+type GameKind = 'omok' | 'reversi';
+type Screen = { name: 'menu' } | { name: 'setup'; game: GameKind } | { name: 'play'; game: GameKind; config: MatchConfig };
+
+const GAME_NAMES: Record<GameKind, string> = { omok: '오목', reversi: '리버시' };
+const LEVELS: AiLevel[] = [1, 2, 3, 4, 5];
 
 export default function App() {
-  const [screen, setScreen] = useState<Screen>('menu');
+  const [screen, setScreen] = useState<Screen>({ name: 'menu' });
   const [muted, setMutedState] = useState(isMuted());
-  const back = () => setScreen('menu');
+  const menu = () => setScreen({ name: 'menu' });
 
-  if (screen === 'omok') return <OmokGame onBack={back} />;
-  if (screen === 'reversi') return <ReversiGame onBack={back} />;
+  if (screen.name === 'play') {
+    const back = () => setScreen({ name: 'setup', game: screen.game });
+    return screen.game === 'omok' ? <OmokGame onBack={back} config={screen.config} /> : <ReversiGame onBack={back} config={screen.config} />;
+  }
+  if (screen.name === 'setup') {
+    return <Setup game={screen.game} onBack={menu} onStart={(config) => setScreen({ name: 'play', game: screen.game, config })} />;
+  }
 
   return (
     <main className="menu">
       <h1>흑백스톤</h1>
       <p className="subtitle">오목 &amp; 리버시</p>
-      <button className="btn big" onClick={() => setScreen('omok')}>
-        오목
-        <small>2인 대전</small>
-      </button>
-      <button className="btn big" onClick={() => setScreen('reversi')}>
-        리버시
-        <small>2인 대전</small>
-      </button>
-      <p className="hint">AI 대전은 곧 추가됩니다</p>
+      {(['omok', 'reversi'] as GameKind[]).map((g) => (
+        <button key={g} className="btn big" onClick={() => setScreen({ name: 'setup', game: g })}>
+          {GAME_NAMES[g]}
+          <small>AI 대전 · 2인 대전</small>
+        </button>
+      ))}
       <button
         className="btn ghost"
         onClick={() => {
@@ -37,6 +46,65 @@ export default function App() {
         효과음 {muted ? '꺼짐' : '켜짐'}
       </button>
       <footer className="maker">제작 · 우피라</footer>
+    </main>
+  );
+}
+
+function Setup({ game, onBack, onStart }: { game: GameKind; onBack: () => void; onStart: (c: MatchConfig) => void }) {
+  // 마지막 선택을 기억해 다음에도 같은 설정으로 시작
+  const key = `hbs.setup.${game}`;
+  const saved = (() => {
+    try {
+      return JSON.parse(localStorage.getItem(key) ?? '') as { level: AiLevel; color: Stone };
+    } catch {
+      return { level: 2 as AiLevel, color: 'black' as Stone };
+    }
+  })();
+  const [level, setLevel] = useState<AiLevel>(saved.level);
+  const [color, setColor] = useState<Stone>(saved.color);
+
+  const startAi = () => {
+    localStorage.setItem(key, JSON.stringify({ level, color }));
+    onStart({ ai: { level, color: color === 'black' ? 'white' : 'black' } });
+  };
+
+  return (
+    <main className="menu setup">
+      <header className="game-header" style={{ width: '100%', maxWidth: 420 }}>
+        <button className="btn ghost" onClick={onBack}>
+          ← 메뉴
+        </button>
+        <h2>{GAME_NAMES[game]}</h2>
+        <span style={{ width: 72 }} />
+      </header>
+
+      <section className="panel">
+        <h3>AI와 대전</h3>
+        <div className="label">난이도</div>
+        <div className="seg">
+          {LEVELS.map((l) => (
+            <button key={l} className={`btn seg-item ${l === level ? 'on' : ''}`} onClick={() => setLevel(l)} aria-pressed={l === level}>
+              {AI_LEVEL_NAMES[l]}
+            </button>
+          ))}
+        </div>
+        <div className="label">내 돌</div>
+        <div className="seg">
+          {(['black', 'white'] as Stone[]).map((c) => (
+            <button key={c} className={`btn seg-item ${c === color ? 'on' : ''}`} onClick={() => setColor(c)} aria-pressed={c === color}>
+              {c === 'black' ? '흑 (먼저 둠)' : '백 (나중에 둠)'}
+            </button>
+          ))}
+        </div>
+        <button className="btn big primary" onClick={startAi}>
+          AI 대전 시작
+        </button>
+      </section>
+
+      <button className="btn big" onClick={() => onStart({})}>
+        2인 대전
+        <small>한 기기에서 번갈아 두기</small>
+      </button>
     </main>
   );
 }

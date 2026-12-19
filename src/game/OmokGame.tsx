@@ -1,25 +1,43 @@
 import { useMemo, useState } from 'react';
+import { AI_LEVEL_NAMES } from '../ai/random';
 import type { Point } from '../engine/common/types';
-import { checkOmokMove, createOmok, isDoubleThree, playOmok, undoOmok } from '../engine/omok/omok';
+import { checkOmokMove, createOmok, isDoubleThree, playOmok, undoOmok, type OmokState } from '../engine/omok/omok';
 import { BoardCanvas } from '../ui/BoardCanvas';
 import { GameLayout, StoneIcon, stoneName } from '../ui/GameLayout';
 import { playSound } from '../ui/sound';
+import type { MatchConfig } from './types';
+import { useAiTurn } from './useAiTurn';
 
-/** 오목 로컬 2인 대전 (한 기기에서 번갈아 두기) */
-export function OmokGame({ onBack }: { onBack: () => void }) {
+/** 오목: AI 대전 또는 로컬 2인 대전 */
+export function OmokGame({ onBack, config }: { onBack: () => void; config: MatchConfig }) {
   const [state, setState] = useState(() => createOmok());
   const [message, setMessage] = useState<string | null>(null);
+  const ai = config.ai;
+  const playing = state.result.kind === 'playing';
+  const aiTurn = !!ai && playing && state.turn === ai.color;
 
-  // 지금 차례에게 쌍삼 금수인 자리 (초보자도 알 수 있게 X 표시)
+  // 사람 차례일 때만, 쌍삼 금수 자리를 X로 표시
   const forbidden = useMemo(() => {
-    if (!state.rules.forbidDoubleThree || state.result.kind !== 'playing') return [];
+    if (!state.rules.forbidDoubleThree || !playing || aiTurn) return [];
     const out: Point[] = [];
     for (let y = 0; y < state.size; y++)
       for (let x = 0; x < state.size; x++) if (isDoubleThree(state, { x, y })) out.push({ x, y });
     return out;
-  }, [state]);
+  }, [state, playing, aiTurn]);
+
+  const apply = (s: OmokState, p: Point) => {
+    const next = playOmok(s, p);
+    setState(next);
+    setMessage(null);
+    playSound(next.result.kind === 'win' ? 'win' : 'place');
+  };
+
+  const thinking = useAiTurn(aiTurn && ai ? { game: 'omok', state, level: ai.level } : null, (p) => {
+    if (checkOmokMove(state, p) === null) apply(state, p);
+  });
 
   const onPlay = (p: Point) => {
+    if (aiTurn) return;
     const err = checkOmokMove(state, p);
     if (err === 'forbidden-double-three') {
       setMessage('쌍삼(3-3)은 둘 수 없어요');
@@ -27,38 +45,42 @@ export function OmokGame({ onBack }: { onBack: () => void }) {
       return;
     }
     if (err) return;
-    const next = playOmok(state, p);
-    setState(next);
+    apply(state, p);
+  };
+
+  const undo = () => {
+    // AI 대전이면 AI 수와 내 수를 함께 무른다
+    let s = undoOmok(state);
+    if (ai && s.moves.length > 0 && s.turn === ai.color) s = undoOmok(s);
+    setState(s);
     setMessage(null);
-    playSound(next.result.kind === 'win' ? 'win' : 'place');
   };
 
   const r = state.result;
+  const who = (c: 'black' | 'white') => (ai ? (c === ai.color ? `AI(${stoneName(c)})` : `나(${stoneName(c)})`) : stoneName(c));
   const status =
     r.kind === 'win' ? (
       <>
         <StoneIcon color={r.winner} />
-        {stoneName(r.winner)} 승리!
+        {ai ? (r.winner === ai.color ? 'AI 승리' : '내가 이겼어요!') : `${stoneName(r.winner)} 승리!`}
       </>
     ) : r.kind === 'draw' ? (
       '무승부'
     ) : (
       <>
         <StoneIcon color={state.turn} />
-        {stoneName(state.turn)} 차례{message ? ` · ${message}` : ''}
+        {who(state.turn)} 차례{thinking ? ' · 생각 중…' : ''}
+        {message ? ` · ${message}` : ''}
       </>
     );
 
   return (
     <GameLayout
-      title="오목"
+      title={ai ? `오목 · AI ${AI_LEVEL_NAMES[ai.level]}` : '오목 · 2인'}
       status={status}
       onBack={onBack}
-      canUndo={state.moves.length > 0}
-      onUndo={() => {
-        setState(undoOmok(state));
-        setMessage(null);
-      }}
+      canUndo={state.moves.length > (ai && ai.color === 'black' ? 1 : 0) && !aiTurn}
+      onUndo={undo}
       onRestart={() => {
         setState(createOmok(state.rules));
         setMessage(null);
@@ -71,7 +93,7 @@ export function OmokGame({ onBack }: { onBack: () => void }) {
           lastMove={state.moves.at(-1)}
           forbidden={forbidden}
           highlight={r.kind === 'win' ? r.line : undefined}
-          disabled={r.kind !== 'playing'}
+          disabled={!playing || aiTurn}
           onPlay={onPlay}
         />
       }
