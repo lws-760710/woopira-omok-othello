@@ -11,6 +11,10 @@ import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
 import { useRecordResult } from './useRecordResult';
 import { rankName } from '../stats/rank';
+import { loadStats } from '../stats/stats';
+import { loadNickname } from '../profile';
+import type { PlayerInfo } from '../ui/GameLayout';
+import { opponent as other } from '../engine/common/types';
 
 const realMoves = (s: ReversiState) => s.moves.filter((m) => m !== null).length;
 
@@ -108,8 +112,25 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
         }
       : baseResult;
 
+  // 위: 상대(AI 또는 2P의 백), 아래: 나(또는 2P의 흑)
+  const myColor = ai ? other(ai.color) : 'black';
+  const playerOf = (c: 'black' | 'white'): PlayerInfo => {
+    const isAi = !!ai && c === ai.color;
+    return {
+      name: isAi ? `AI ${AI_LEVEL_NAMES[ai!.level]}` : ai ? loadNickname() : `${stoneName(c)} 플레이어`,
+      detail: isAi ? `컴퓨터 · ${stoneName(c)}` : ai ? `리버시 ${rankName(loadStats().reversi.rank.step)} · ${stoneName(c)}` : stoneName(c) === '흑' ? '먼저 둠' : '나중에 둠',
+      color: c,
+      active: playing && state.turn === c,
+      isAi,
+      score: c === 'black' ? black : white,
+    };
+  };
+  const players = { top: playerOf(other(myColor)), bottom: playerOf(myColor) };
+
   return (
     <GameLayout
+      players={players}
+      thinking={thinking}
       result={result}
       resultKey={`${gameId}-${state.moves.length}`}
       title={ai ? `리버시 · AI ${AI_LEVEL_NAMES[ai.level]}` : '리버시 · 2인'}

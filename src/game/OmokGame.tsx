@@ -10,6 +10,10 @@ import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
 import { useRecordResult } from './useRecordResult';
 import { rankName } from '../stats/rank';
+import { loadStats } from '../stats/stats';
+import { loadNickname } from '../profile';
+import type { PlayerInfo } from '../ui/GameLayout';
+import { opponent as other } from '../engine/common/types';
 
 /** 오목: AI 대전 또는 로컬 2인 대전 */
 export function OmokGame({ onBack, config }: { onBack: () => void; config: MatchConfig }) {
@@ -104,8 +108,25 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
         }
       : baseResult;
 
+  // 위: 상대(AI 또는 2P의 백), 아래: 나(또는 2P의 흑)
+  const myColor = ai ? other(ai.color) : 'black';
+  const playerOf = (c: 'black' | 'white'): PlayerInfo => {
+    const isAi = !!ai && c === ai.color;
+    return {
+      name: isAi ? `AI ${AI_LEVEL_NAMES[ai!.level]}` : ai ? loadNickname() : `${stoneName(c)} 플레이어`,
+      detail: isAi ? `컴퓨터 · ${stoneName(c)}` : ai ? `오목 ${rankName(loadStats().omok.rank.step)} · ${stoneName(c)}` : stoneName(c) === '흑' ? '먼저 둠' : '나중에 둠',
+      color: c,
+      active: playing && state.turn === c,
+      isAi,
+      
+    };
+  };
+  const players = { top: playerOf(other(myColor)), bottom: playerOf(myColor) };
+
   return (
     <GameLayout
+      players={players}
+      thinking={thinking}
       result={result}
       resultKey={`${gameId}-${state.moves.length}`}
       title={`오목${state.size === 15 ? ' 15줄' : ''} · ${ai ? `AI ${AI_LEVEL_NAMES[ai.level]}` : '2인'}`}
