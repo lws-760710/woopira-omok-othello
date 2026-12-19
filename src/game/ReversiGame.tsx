@@ -1,32 +1,57 @@
 import { useState } from 'react';
-import type { Point } from '../engine/common/types';
-import { countStones, createReversi, getLegalMoves, isLegalReversiMove, playReversi, undoReversi } from '../engine/reversi/reversi';
+import { AI_LEVEL_NAMES } from '../ai/random';
+import type { Point, Stone } from '../engine/common/types';
+import { opponent } from '../engine/common/types';
+import { countStones, createReversi, getLegalMoves, isLegalReversiMove, playReversi, undoReversi, type ReversiState } from '../engine/reversi/reversi';
 import { BoardCanvas } from '../ui/BoardCanvas';
 import { GameLayout, StoneIcon, stoneName } from '../ui/GameLayout';
 import { playSound } from '../ui/sound';
+import type { MatchConfig } from './types';
+import { useAiTurn } from './useAiTurn';
 
-/** 리버시 로컬 2인 대전 */
-export function ReversiGame({ onBack }: { onBack: () => void }) {
+const realMoves = (s: ReversiState) => s.moves.filter((m) => m !== null).length;
+
+/** 리버시: AI 대전 또는 로컬 2인 대전 */
+export function ReversiGame({ onBack, config }: { onBack: () => void; config: MatchConfig }) {
   const [state, setState] = useState(() => createReversi());
   const [showHints, setShowHints] = useState(true);
+  const ai = config.ai;
   const playing = state.result.kind === 'playing';
-  const hints = playing && showHints ? getLegalMoves(state, state.turn) : [];
+  const aiTurn = !!ai && playing && state.turn === ai.color;
+  const hints = playing && showHints && !aiTurn ? getLegalMoves(state, state.turn) : [];
   const { black, white } = countStones(state);
   const lastReal = [...state.moves].reverse().find((m): m is Point => m !== null) ?? null;
   const passed = state.moves.at(-1) === null;
 
-  const onPlay = (p: Point) => {
-    if (!isLegalReversiMove(state, p)) {
-      playSound('error');
-      return;
-    }
-    const next = playReversi(state, p);
+  const apply = (s: ReversiState, p: Point) => {
+    const next = playReversi(s, p);
     setState(next);
     playSound(next.result.kind !== 'playing' ? 'win' : 'place');
     setTimeout(() => playSound('flip'), 70);
   };
 
+  const thinking = useAiTurn(aiTurn && ai ? { game: 'reversi', state, level: ai.level } : null, (p) => {
+    if (isLegalReversiMove(state, p)) apply(state, p);
+  });
+
+  const onPlay = (p: Point) => {
+    if (aiTurn) return;
+    if (!isLegalReversiMove(state, p)) {
+      playSound('error');
+      return;
+    }
+    apply(state, p);
+  };
+
+  const undo = () => {
+    // AI 대전이면 내 차례가 될 때까지 되돌린다
+    let s = undoReversi(state);
+    while (ai && realMoves(s) > 0 && s.turn === ai.color) s = undoReversi(s);
+    setState(s);
+  };
+
   const r = state.result;
+  const who = (c: Stone) => (ai ? (c === ai.color ? `AI(${stoneName(c)})` : `나(${stoneName(c)})`) : stoneName(c));
   const score = (
     <span className="score">
       <StoneIcon color="black" />
@@ -38,25 +63,27 @@ export function ReversiGame({ onBack }: { onBack: () => void }) {
     r.kind === 'win' ? (
       <>
         <StoneIcon color={r.winner} />
-        {stoneName(r.winner)} 승리! {score}
+        {ai ? (r.winner === ai.color ? 'AI 승리' : '내가 이겼어요!') : `${stoneName(r.winner)} 승리!`} {score}
       </>
     ) : r.kind === 'draw' ? (
       <>무승부 {score}</>
     ) : (
       <>
         <StoneIcon color={state.turn} />
-        {stoneName(state.turn)} 차례
-        {passed ? ` (${stoneName(state.turn === 'black' ? 'white' : 'black')}은 둘 곳이 없어 넘어감)` : ''} {score}
+        {who(state.turn)} 차례{thinking ? ' · 생각 중…' : ''}
+        {passed ? ` (${who(opponent(state.turn))}은 둘 곳이 없어 넘어감)` : ''} {score}
       </>
     );
 
+  const humanCanUndo = ai ? realMoves(state) > (ai.color === 'black' ? 1 : 0) && !aiTurn : state.moves.length > 0;
+
   return (
     <GameLayout
-      title="리버시"
+      title={ai ? `리버시 · AI ${AI_LEVEL_NAMES[ai.level]}` : '리버시 · 2인'}
       status={status}
       onBack={onBack}
-      canUndo={state.moves.length > 0}
-      onUndo={() => setState(undoReversi(state))}
+      canUndo={humanCanUndo}
+      onUndo={undo}
       onRestart={() => setState(createReversi())}
       board={
         <BoardCanvas
@@ -65,7 +92,7 @@ export function ReversiGame({ onBack }: { onBack: () => void }) {
           mode="square"
           lastMove={lastReal}
           hints={hints}
-          disabled={!playing}
+          disabled={!playing || aiTurn}
           onPlay={onPlay}
         />
       }

@@ -61,3 +61,22 @@ button { font: inherit; }
 .controls { display: flex; gap: 12px; justify-content: center; }
 .controls .btn { flex: 1; max-width: 200px; }
 .hint { text-align: center; color: #7a6450; font-size: 0.95rem; margin: 0; }
+
+.setup { justify-content: flex-start; padding-top: 16px; }
+.panel {
+  width: min(420px, 94vw);
+  background: #fffaf2;
+  border-radius: 16px;
+  padding: 16px;
+  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.1);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.panel h3 { margin: 0; font-size: 1.25rem; }
+.panel .btn.big { width: 100%; }
+.label { font-size: 0.95rem; color: #7a6450; }
+.seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.seg-item { flex: 1; padding: 10px 6px; min-width: 64px; box-shadow: none; border: 2px solid #e6d6bd; }
+.seg-item.on { border-color: #8a5a2b; background: #f3e1c2; font-weight: 700; }
+.btn.primary { background: linear-gradient(#8a5a2b, #6b4220); color: #fff; }
