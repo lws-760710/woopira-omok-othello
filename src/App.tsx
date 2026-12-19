@@ -56,7 +56,7 @@ export default function App() {
       >
         효과음 {muted ? '꺼짐' : '켜짐'}
       </button>
-      <footer className="maker">제작 · 우피라</footer>
+      <footer className="maker">제작 · 우피라 · 버전 {__APP_VERSION__}</footer>
     </main>
   );
 }
