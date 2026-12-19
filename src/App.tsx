@@ -47,7 +47,7 @@ function Setup({ game, onBack, onStart }: { game: GameKind; onBack: () => void; 
     <main className="menu setup">
       <header className="game-header" style={{ width: '100%', maxWidth: 420 }}>
         <button className="btn ghost" onClick={onBack}>
-          ← 메뉴
+          ← 로비
         </button>
         <h2>{GAME_NAMES[game]}</h2>
         <span style={{ width: 72 }} />

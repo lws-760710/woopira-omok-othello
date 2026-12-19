@@ -14,7 +14,7 @@ export function MyInfo({ onBack }: { onBack: () => void }) {
     <main className="menu setup">
       <header className="game-header" style={{ width: '100%', maxWidth: 420 }}>
         <button className="btn ghost" onClick={onBack}>
-          ← 메뉴
+          ← 로비
         </button>
         <h2>내 정보</h2>
         <span style={{ width: 72 }} />
