@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { aiConfigFrom, describeSetup, loadSetup, type GameKind } from '../game/setupStore';
 import type { MatchConfig } from '../game/types';
-import { loadNickname, saveNickname } from '../profile';
+import { hasProfile, loadNickname, saveNickname } from '../profile';
 import { MAX_STEP, pointsToNext, rankName } from '../stats/rank';
 import { loadStats, totals, type GameStats } from '../stats/stats';
+import { isMusicOn, setMusicOn } from './music';
 import { isMuted, setMuted } from './sound';
 
 const GAMES: { kind: GameKind; name: string; desc: string }[] = [
@@ -22,6 +23,9 @@ export function Lobby(props: {
 }) {
   const stats = loadStats();
   const [muted, setMutedState] = useState(isMuted());
+  const [music, setMusicState] = useState(isMusicOn());
+  const [welcome, setWelcome] = useState(!hasProfile());
+  const [, refresh] = useState(0);
 
   return (
     <main className="lobby">
@@ -29,20 +33,32 @@ export function Lobby(props: {
         <div className="logo">
           흑백스톤 <span>오목 &amp; 리버시</span>
         </div>
-        <button
-          className="btn ghost sound-toggle"
-          onClick={() => {
-            setMuted(!muted);
-            setMutedState(!muted);
-          }}
-          aria-label={muted ? '효과음 켜기' : '효과음 끄기'}
-        >
-          {muted ? '🔇 소리 꺼짐' : '🔊 소리 켜짐'}
-        </button>
+        <div className="sound-toggles">
+          <button
+            className="btn ghost sound-toggle"
+            onClick={() => {
+              setMusicOn(!music);
+              setMusicState(!music);
+            }}
+            aria-pressed={music}
+          >
+            {music ? '🎵 음악 켜짐' : '🎵 음악 꺼짐'}
+          </button>
+          <button
+            className="btn ghost sound-toggle"
+            onClick={() => {
+              setMuted(!muted);
+              setMutedState(!muted);
+            }}
+            aria-pressed={!muted}
+          >
+            {muted ? '🔇 효과음 꺼짐' : '🔊 효과음 켜짐'}
+          </button>
+        </div>
       </header>
 
       <div className="lobby-body">
-        <ProfileCard omok={stats.omok} reversi={stats.reversi} onMyInfo={props.onMyInfo} />
+        <ProfileCard key={String(welcome)} omok={stats.omok} reversi={stats.reversi} onMyInfo={props.onMyInfo} />
 
         <section className="lobby-games">
           {GAMES.map((g) => {
@@ -79,6 +95,15 @@ export function Lobby(props: {
         </section>
       </div>
 
+      {welcome && (
+        <Welcome
+          onDone={(name) => {
+            saveNickname(name || '손님');
+            setWelcome(false);
+            refresh((n) => n + 1);
+          }}
+        />
+      )}
       <footer className="maker">제작 · 우피라 · 버전 {__APP_VERSION__}</footer>
     </main>
   );
@@ -171,6 +196,37 @@ function MiniBoard({ kind }: { kind: GameKind }) {
       {cells.map((c, i) => (
         <span key={i} className={c ? `s ${c}` : ''} />
       ))}
+    </div>
+  );
+}
+
+/** 처음 실행: 닉네임 정하기 */
+function Welcome({ onDone }: { onDone: (name: string) => void }) {
+  const [name, setName] = useState('');
+  return (
+    <div className="result-backdrop" role="dialog" aria-modal="true" aria-label="닉네임 정하기">
+      <form
+        className="result-card welcome"
+        onSubmit={(e) => {
+          e.preventDefault();
+          onDone(name.trim());
+        }}
+      >
+        <div className="result-emoji">⚫⚪</div>
+        <div className="result-title" style={{ fontSize: '1.8rem' }}>
+          반가워요!
+        </div>
+        <div className="result-sub">게임에서 쓸 닉네임을 정해 주세요</div>
+        <input className="welcome-input" value={name} maxLength={12} autoFocus placeholder="예: 오목고수" onChange={(e) => setName(e.target.value)} aria-label="닉네임" />
+        <div className="result-actions">
+          <button className="btn big primary" type="submit">
+            시작하기
+          </button>
+          <button className="btn ghost" type="button" onClick={() => onDone('')}>
+            나중에 정할게요
+          </button>
+        </div>
+      </form>
     </div>
   );
 }

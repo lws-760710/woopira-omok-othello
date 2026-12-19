@@ -17,3 +17,12 @@ export function saveNickname(nickname: string) {
     // 무시
   }
 }
+
+/** 닉네임을 한 번이라도 정했는지 (처음 실행 안내용) */
+export function hasProfile(): boolean {
+  try {
+    return localStorage.getItem(KEY) !== null;
+  } catch {
+    return true;
+  }
+}

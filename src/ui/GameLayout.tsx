@@ -31,6 +31,10 @@ export interface PlayerInfo {
   /** 리버시 돌 수 등 */
   score?: number;
   isAi?: boolean;
+  /** 정규 대국 남은 시간 표시 */
+  timer?: string;
+  /** 10초 이하: 빨갛게 */
+  urgent?: boolean;
 }
 
 /** 대국 화면의 플레이어 표시줄 (상대는 판 위, 나는 판 아래) */
@@ -43,6 +47,7 @@ function PlayerBar({ p, thinking }: { p: PlayerInfo; thinking?: boolean }) {
       <div className="player-text">
         <div className="player-name">{p.name}</div>
         {p.detail && <div className="player-detail">{p.detail}</div>}
+        {p.timer && <div className={`player-timer ${p.urgent ? 'urgent' : ''}`}>{p.timer}</div>}
       </div>
       {p.score !== undefined && <div className="player-score">{p.score}</div>}
       {p.active && <div className="player-turn">{thinking ? '생각 중…' : '차례'}</div>}

@@ -34,12 +34,13 @@ function Setup({ game, onBack, onStart }: { game: GameKind; onBack: () => void; 
   const [level, setLevel] = useState<AiLevel>(saved.level);
   const [color, setColor] = useState<Stone>(saved.color);
   const [boardSize, setBoardSize] = useState<15 | 19>(saved.boardSize);
+  const [ranked, setRanked] = useState(saved.ranked);
   const size = game === 'omok' ? { boardSize } : {};
-  const remember = () => saveSetup(game, { level, color, boardSize });
+  const remember = () => saveSetup(game, { level, color, boardSize, ranked });
 
   const startAi = () => {
     remember();
-    onStart(aiConfigFrom(game, { level, color, boardSize }));
+    onStart(aiConfigFrom(game, { level, color, boardSize, ranked }));
   };
 
   return (
@@ -67,6 +68,17 @@ function Setup({ game, onBack, onStart }: { game: GameKind; onBack: () => void; 
 
       <section className="panel">
         <h3>AI와 대전</h3>
+        <div className="label">대국 방식</div>
+        <div className="seg">
+          {[true, false].map((r) => (
+            <button key={String(r)} className={`btn seg-item ${r === ranked ? 'on' : ''}`} onClick={() => setRanked(r)} aria-pressed={r === ranked}>
+              {r ? '정규 대국' : '연습 대국'}
+            </button>
+          ))}
+        </div>
+        <div className="hint" style={{ textAlign: 'left' }}>
+          {ranked ? '한 수 30초 · 초읽기 3회 · 무르기 없음 · 급수와 전적에 반영' : '시간 제한 없음 · 무르기 가능 · 기록하지 않음'}
+        </div>
         <div className="label">난이도</div>
         <div className="seg">
           {LEVELS.map((l) => (

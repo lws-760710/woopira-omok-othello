@@ -11,10 +11,12 @@ export interface SavedSetup {
   /** 내가 잡는 돌 */
   color: Stone;
   boardSize: 15 | 19;
+  /** 정규 대국(초읽기, 급수 반영) / 연습 대국 */
+  ranked: boolean;
 }
 
 const key = (game: GameKind) => `hbs.setup.${game}`;
-const DEFAULT: SavedSetup = { level: 2, color: 'black', boardSize: 19 };
+const DEFAULT: SavedSetup = { level: 2, color: 'black', boardSize: 19, ranked: true };
 
 export function loadSetup(game: GameKind): SavedSetup {
   try {
@@ -23,6 +25,7 @@ export function loadSetup(game: GameKind): SavedSetup {
       level: v.level && v.level >= 1 && v.level <= 5 ? v.level : DEFAULT.level,
       color: v.color === 'white' ? 'white' : 'black',
       boardSize: v.boardSize === 15 ? 15 : 19,
+      ranked: v.ranked !== false,
     };
   } catch {
     return { ...DEFAULT };
@@ -41,12 +44,13 @@ export function saveSetup(game: GameKind, s: SavedSetup) {
 export function aiConfigFrom(game: GameKind, s: SavedSetup): MatchConfig {
   return {
     ...(game === 'omok' ? { boardSize: s.boardSize } : {}),
+    ranked: s.ranked,
     ai: { level: s.level, color: s.color === 'black' ? 'white' : 'black' },
   };
 }
 
 export function describeSetup(game: GameKind, s: SavedSetup): string {
-  const parts = [`AI ${AI_LEVEL_NAMES[s.level]}`, s.color === 'black' ? '흑' : '백'];
+  const parts = [s.ranked ? '정규' : '연습', `AI ${AI_LEVEL_NAMES[s.level]}`, s.color === 'black' ? '흑' : '백'];
   if (game === 'omok') parts.push(`${s.boardSize}줄`);
   return parts.join(' · ');
 }

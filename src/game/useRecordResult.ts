@@ -14,9 +14,10 @@ export function useRecordResult(game: GameKind, config: MatchConfig, outcome: Ou
   useEffect(() => {
     if (!outcome || recorded.current === gameId) return;
     recorded.current = gameId;
-    if (config.ai) setChange(recordAiGame(game, config.ai.level, outcome));
-    else recordPvpGame(game);
-  }, [outcome, gameId, game, config.ai]);
+    if (!config.ai) recordPvpGame(game);
+    // 연습 대국은 전적·급수에 넣지 않는다
+    else if (config.ranked !== false) setChange(recordAiGame(game, config.ai.level, outcome));
+  }, [outcome, gameId, game, config.ai, config.ranked]);
 
   useEffect(() => setChange(null), [gameId]);
   return change;

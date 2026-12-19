@@ -10,6 +10,7 @@ import { playSound } from '../ui/sound';
 import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
 import { useRecordResult } from './useRecordResult';
+import { BYOYOMI_COUNT, useMoveTimer } from './useMoveTimer';
 import { rankName } from '../stats/rank';
 import { loadStats } from '../stats/stats';
 import { loadNickname } from '../profile';
@@ -24,8 +25,15 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
   const [showHints, setShowHints] = useState(true);
   const ai = config.ai;
   const [gameId, setGameId] = useState(0);
-  const playing = state.result.kind === 'playing';
+  // 정규 대국(초읽기·무르기 없음·급수 반영). AI 대전에서만, 기본값
+  const ranked = !!ai && config.ranked !== false;
+  const [timeoutLoser, setTimeoutLoser] = useState<Stone | null>(null);
+  const playing = state.result.kind === 'playing' && !timeoutLoser;
   const aiTurn = !!ai && playing && state.turn === ai.color;
+  const timer = useMoveTimer(ranked, playing && !aiTurn, state.moves.length, gameId, () => {
+    setTimeoutLoser(state.turn);
+    playSound('lose');
+  });
   const hints = playing && showHints && !aiTurn ? getLegalMoves(state, state.turn) : [];
   const { black, white } = countStones(state);
   const lastReal = [...state.moves].reverse().find((m): m is Point => m !== null) ?? null;
@@ -58,7 +66,7 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
     setState(s);
   };
 
-  const r = state.result;
+  const r: ReversiState['result'] = timeoutLoser ? { kind: 'win', winner: other(timeoutLoser), black, white } : state.result;
   const who = (c: Stone) => (ai ? (c === ai.color ? `AI(${stoneName(c)})` : `나(${stoneName(c)})`) : stoneName(c));
   const score = (
     <span className="score">
@@ -93,7 +101,7 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
     r.kind === 'win'
       ? ai
         ? r.winner === ai.color
-          ? { tone: 'lose', title: '아쉬워요', subtitle: `${levelName}에게 졌어요 · ${scoreText}` }
+          ? { tone: 'lose', title: timeoutLoser ? '시간패' : '아쉬워요', subtitle: timeoutLoser ? '초읽기를 모두 써서 시간이 다 됐어요' : `${levelName}에게 졌어요 · ${scoreText}` }
           : { tone: 'win', title: '승리!', subtitle: `${withObjectParticle(levelName)} 이겼어요! · ${scoreText}` }
         : { tone: 'win', title: `${stoneName(r.winner)} 승리!`, subtitle: scoreText }
       : r.kind === 'draw'
@@ -121,6 +129,8 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
       detail: isAi ? `컴퓨터 · ${stoneName(c)}` : ai ? `리버시 ${rankName(loadStats().reversi.rank.step)} · ${stoneName(c)}` : stoneName(c) === '흑' ? '먼저 둠' : '나중에 둠',
       color: c,
       active: playing && state.turn === c,
+      timer: timer && !isAi ? `⏱ ${timer.seconds}초 · 초읽기 ${timer.periods}/${BYOYOMI_COUNT}회` : undefined,
+      urgent: !!timer && !isAi && playing && state.turn === c && timer.seconds <= 10,
       isAi,
       score: c === 'black' ? black : white,
     };
@@ -133,13 +143,14 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
       thinking={thinking}
       result={result}
       resultKey={`${gameId}-${state.moves.length}`}
-      title={ai ? `리버시 · AI ${AI_LEVEL_NAMES[ai.level]}` : '리버시 · 2인'}
+      title={ai ? `리버시 · AI ${AI_LEVEL_NAMES[ai.level]}${ranked ? ' · 정규' : ' · 연습'}` : '리버시 · 2인'}
       status={status}
       onBack={onBack}
-      canUndo={humanCanUndo}
+      canUndo={!ranked && playing && humanCanUndo}
       onUndo={undo}
       onRestart={() => {
         setGameId((g) => g + 1);
+        setTimeoutLoser(null);
         setState(createReversi());
       }}
       board={

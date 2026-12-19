@@ -262,3 +262,16 @@ button { font: inherit; }
   .side-players { display: flex; flex-direction: column; gap: 6px; }
   .side-col { padding-top: 0; width: 300px; }
 }
+.player-timer { font-size: 0.95rem; font-weight: 700; color: #2b2118; font-variant-numeric: tabular-nums; }
+.player-timer.urgent { color: #e03131; animation: pulse 1s ease-in-out infinite; }
+@keyframes pulse { 50% { opacity: 0.45; } }
+.welcome-input { width: 100%; margin-top: 14px; font: inherit; font-size: 1.3rem; text-align: center; padding: 12px; border-radius: 12px; border: 2px solid #e6d6bd; }
+.welcome-input:focus { outline: none; border-color: #8a5a2b; }
+.sound-toggles { display: flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end; }
+.game-header .btn { white-space: nowrap; }
+.game-header h2 { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; flex: 1; text-align: center; }
+@media (max-width: 520px) {
+  .game-header h2 { font-size: 1.15rem; }
+  .logo span { display: none; }
+  .sound-toggle { font-size: 0.85rem; padding: 6px 6px; min-height: 40px; }
+}
