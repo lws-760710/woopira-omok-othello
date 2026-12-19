@@ -9,7 +9,7 @@ import { playSound } from '../ui/sound';
 import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
 import { useRecordResult } from './useRecordResult';
-import { BYOYOMI_COUNT, useMoveTimer } from './useMoveTimer';
+import { useMoveTimer } from './useMoveTimer';
 import type { Stone } from '../engine/common/types';
 import { rankName } from '../stats/rank';
 import { loadStats } from '../stats/stats';
@@ -124,10 +124,10 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
     const isAi = !!ai && c === ai.color;
     return {
       name: isAi ? `AI ${AI_LEVEL_NAMES[ai!.level]}` : ai ? loadNickname() : `${stoneName(c)} 플레이어`,
-      detail: isAi ? `컴퓨터 · ${stoneName(c)}` : ai ? `오목 ${rankName(loadStats().omok.rank.step)} · ${stoneName(c)}` : stoneName(c) === '흑' ? '먼저 둠' : '나중에 둠',
+      detail: isAi ? `컴퓨터 · ${stoneName(c)}` : ai ? `${rankName(loadStats().omok.rank.step)} · ${stoneName(c)}` : stoneName(c) === '흑' ? '먼저 둠' : '나중에 둠',
       color: c,
       active: playing && state.turn === c,
-      timer: timer && !isAi ? `⏱ ${timer.seconds}초 · 초읽기 ${timer.periods}/${BYOYOMI_COUNT}회` : undefined,
+      timer: timer && !isAi ? `⏱ ${timer.seconds}초 · 초읽기 ${timer.periods}회` : undefined,
       urgent: !!timer && !isAi && playing && state.turn === c && timer.seconds <= 10,
       isAi,
       

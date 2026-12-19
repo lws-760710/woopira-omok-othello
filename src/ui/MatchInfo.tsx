@@ -56,7 +56,7 @@ export function MatchInfo({ game, level, ranked }: { game: GameKind; level?: AiL
     <div className="match-info">
       <section>
         <div className="mi-title">상대 · AI {AI_LEVEL_NAMES[level]}</div>
-        <p className="mi-note">{AI_STRENGTH[level]} · 이 난이도로 {rankName(LEVEL_CAP[level])}까지 승급</p>
+        <p className="mi-note mi-desc">{AI_STRENGTH[level]} · {rankName(LEVEL_CAP[level])}까지 승급 가능</p>
         <Row label="상대 전적" value={vs.win + vs.lose + vs.draw ? `${recordText(vs)} · 승률 ${rate(vs)}` : '첫 대국'} />
       </section>
       <section>
@@ -65,19 +65,18 @@ export function MatchInfo({ game, level, ranked }: { game: GameKind; level?: AiL
         <div className="mi-bar" aria-label={`승급까지 ${progress}%`}>
           <span style={{ width: `${progress}%` }} />
         </div>
-        <p className="mi-note">
+        <p className="mi-note mi-progress">
           {step >= MAX_STEP
             ? '최고 단수예요!'
             : atCap
               ? '이 난이도로는 더 오를 수 없어요. 한 단계 위에 도전!'
               : `승급까지 ${Math.max(0, need - g.rank.points)}점 · 이기면 +${WIN_POINTS[level]}점`}
         </p>
-        <Row label="전체 전적" value={recordText(all)} />
-        <Row label="승률" value={rate(all)} />
+        <Row label="전체 전적" value={`${recordText(all)} (${rate(all)})`} />
         <Row label="연승" value={`${g.streak}연승 (최다 ${g.bestStreak})`} />
         <Row label="전체 순위" value="준비 중" />
       </section>
-      <p className="mi-note">{ranked ? '정규 대국: 결과가 급수·전적에 반영돼요.' : '연습 대국: 결과가 기록되지 않아요.'}</p>
+      {!ranked && <p className="mi-note">연습 대국은 결과가 기록되지 않아요.</p>}
     </div>
   );
 }

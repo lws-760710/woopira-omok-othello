@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { useState, type ReactNode } from 'react';
 import type { Stone } from '../engine/common/types';
 import { ResultOverlay, type ResultInfo } from './ResultOverlay';
 
@@ -74,6 +74,7 @@ export function GameLayout(props: {
   /** 오른쪽 정보란 (상대·내 전적 등) */
   info?: ReactNode;
 }) {
+  const [infoOpen, setInfoOpen] = useState(false);
   return (
     <div className="game">
       <header className="game-header">
@@ -89,27 +90,37 @@ export function GameLayout(props: {
           {props.board}
           {props.players && <PlayerBar p={props.players.bottom} thinking={props.thinking} />}
         </div>
+        {/* 넓은 화면: 판 오른쪽, 판 높이에 맞춘 정보란 / 폰: 판 아래 한 줄 + 접는 정보 */}
         <aside className="side-col">
-          {props.players && (
-            <div className="side-players">
-              <PlayerBar p={props.players.top} thinking={props.thinking} />
-              <div className="vs">VS</div>
-              <PlayerBar p={props.players.bottom} thinking={props.thinking} />
+          <div className="side-inner">
+            {props.players && (
+              <div className="side-players">
+                <PlayerBar p={props.players.top} thinking={props.thinking} />
+                <div className="vs">VS</div>
+                <PlayerBar p={props.players.bottom} thinking={props.thinking} />
+              </div>
+            )}
+            <div className="status" role="status">
+              {props.status}
             </div>
-          )}
-          <div className="status" role="status">
-            {props.status}
+            <div className="controls">
+              <button className="btn" onClick={props.onUndo} disabled={!props.canUndo}>
+                무르기
+              </button>
+              <button className="btn" onClick={props.onRestart}>
+                새 게임
+              </button>
+              {props.info && (
+                <button className="btn info-toggle" onClick={() => setInfoOpen((o) => !o)} aria-expanded={infoOpen}>
+                  {infoOpen ? '정보 닫기' : '📊 전적'}
+                </button>
+              )}
+            </div>
+            <div className={`side-info ${infoOpen ? 'open' : ''}`}>
+              {props.info}
+              {props.footer}
+            </div>
           </div>
-          <div className="controls">
-            <button className="btn" onClick={props.onUndo} disabled={!props.canUndo}>
-              무르기
-            </button>
-            <button className="btn" onClick={props.onRestart}>
-              새 게임
-            </button>
-          </div>
-          {props.info}
-          {props.footer}
         </aside>
       </div>
       {props.result && <ResultOverlay key={props.resultKey} result={props.result} onRetry={props.onRestart} />}

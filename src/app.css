@@ -286,3 +286,60 @@ button { font: inherit; }
 .mi-note { margin: 0; font-size: 0.82rem; color: #8a7460; }
 .mi-bar { height: 8px; border-radius: 999px; background: #efe2cd; overflow: hidden; }
 .mi-bar span { display: block; height: 100%; background: linear-gradient(90deg, #f0b429, #e07b00); border-radius: 999px; }
+
+/* ---- 대국 화면 배치 정리 (판 크게, 정보는 판 높이 안에) ---- */
+.side-inner { display: flex; flex-direction: column; gap: 10px; }
+.side-info { display: flex; flex-direction: column; gap: 8px; }
+.side-info .hint { font-size: 0.8rem; }
+.controls .btn { padding: 10px 14px; }
+@media (max-width: 899px) {
+  .game { padding: 4px 6px 16px; gap: 6px; }
+  .game-main { gap: 6px; }
+  .board-col { gap: 6px; }
+  /* 폰: 플레이어는 한 줄로 얇게 */
+  .player-bar { padding: 5px 10px; gap: 8px; border-radius: 12px; }
+  .player-stone { width: 26px; height: 26px; font-size: 0.85rem; }
+  .player-text { display: flex; align-items: baseline; gap: 8px; flex-wrap: nowrap; overflow: hidden; }
+  .player-name { font-size: 1rem; flex: none; max-width: 40%; }
+  .player-detail { font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .player-timer { font-size: 0.85rem; margin-left: auto; }
+  .player-turn { font-size: 0.78rem; padding: 3px 8px; }
+  .status { font-size: 1.05rem; min-height: 1.4em; }
+  .controls { gap: 8px; }
+  .controls .btn { max-width: none; font-size: 0.95rem; }
+  /* 전적·규칙은 버튼을 눌러야 펼침 */
+  .side-info { display: none; }
+  .side-info.open { display: flex; }
+}
+@media (min-width: 900px) {
+  .game { max-width: 1160px; }
+  .game-main { align-items: stretch; }
+  .board-col { flex: 1; }
+  /* 오른쪽 칸 높이 = 판 높이. 넘치면 안에서만 스크롤 */
+  .side-col { position: relative; width: 300px; padding-top: 0; flex: none; }
+  .side-inner { position: absolute; inset: 0; overflow-y: auto; gap: 8px; }
+  .info-toggle { display: none; }
+  .side-col .controls { flex-direction: row; }
+  .side-players { gap: 4px; }
+  .side-players .player-bar { padding: 6px 10px; }
+  .vs { font-size: 0.8rem; line-height: 1; }
+  .status { font-size: 1.1rem; }
+  .match-info { padding: 10px 12px; gap: 8px; }
+  .match-info section + section { padding-top: 8px; }
+}
+@media (min-width: 900px) {
+  .board-col { align-items: flex-end; }
+}
+/* 노트북처럼 화면이 낮으면 부가 설명을 줄여 판 높이 안에 맞춘다 */
+@media (min-width: 900px) and (max-height: 820px) {
+  .mi-desc, .side-info .hint { display: none; }
+  .side-players .player-bar { padding: 4px 10px; }
+  .side-players .player-stone { width: 28px; height: 28px; }
+  .status { min-height: 1.3em; font-size: 1rem; }
+  .controls .btn { padding: 8px 12px; }
+}
+@media (min-width: 900px) {
+  /* 판을 오른쪽 정보란 쪽으로 붙여서 한 덩어리로 보이게 */
+  .game { max-width: 1100px; }
+  .board-col .board-wrap { justify-content: flex-end !important; }
+}
