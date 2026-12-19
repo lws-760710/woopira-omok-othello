@@ -12,7 +12,7 @@ export function isMuted() {
   return muted;
 }
 
-export type SoundName = 'place' | 'flip' | 'win' | 'error';
+export type SoundName = 'place' | 'flip' | 'win' | 'error' | 'victory' | 'lose' | 'draw';
 
 export function playSound(name: SoundName) {
   if (muted || typeof window === 'undefined') return;
@@ -33,10 +33,24 @@ export function playSound(name: SoundName) {
     if (name === 'place') tone(520, 0, 0.08, 'triangle', 0.35);
     else if (name === 'flip') tone(760, 0, 0.06, 'sine', 0.2);
     else if (name === 'error') tone(180, 0, 0.15, 'square', 0.08);
-    else {
-      tone(523, 0, 0.18, 'triangle', 0.3);
-      tone(659, 0.12, 0.18, 'triangle', 0.3);
-      tone(784, 0.24, 0.35, 'triangle', 0.3);
+    else if (name === 'win') {
+      // 5목 완성 순간: 짧은 딩동
+      tone(784, 0, 0.12, 'triangle', 0.3);
+      tone(1047, 0.1, 0.2, 'triangle', 0.3);
+    } else if (name === 'victory') {
+      // 결과 창: 빰빠밤~ 팡파르
+      tone(523, 0, 0.16, 'triangle', 0.32);
+      tone(659, 0.14, 0.16, 'triangle', 0.32);
+      tone(784, 0.28, 0.16, 'triangle', 0.32);
+      tone(1047, 0.42, 0.6, 'triangle', 0.35);
+      tone(784, 0.42, 0.6, 'sine', 0.15);
+    } else if (name === 'lose') {
+      tone(392, 0, 0.25, 'sine', 0.25);
+      tone(330, 0.22, 0.25, 'sine', 0.25);
+      tone(262, 0.44, 0.5, 'sine', 0.25);
+    } else {
+      tone(523, 0, 0.2, 'sine', 0.25);
+      tone(523, 0.22, 0.35, 'sine', 0.25);
     }
   } catch {
     // 오디오를 못 쓰는 환경이면 조용히 무시

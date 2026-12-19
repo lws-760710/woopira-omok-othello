@@ -1,10 +1,11 @@
 import { useState } from 'react';
-import { AI_LEVEL_NAMES } from '../ai/random';
+import { AI_LEVEL_NAMES, withObjectParticle } from '../ai/random';
 import type { Point, Stone } from '../engine/common/types';
 import { opponent } from '../engine/common/types';
 import { countStones, createReversi, getLegalMoves, isLegalReversiMove, playReversi, undoReversi, type ReversiState } from '../engine/reversi/reversi';
 import { BoardCanvas } from '../ui/BoardCanvas';
 import { GameLayout, StoneIcon, stoneName } from '../ui/GameLayout';
+import type { ResultInfo } from '../ui/ResultOverlay';
 import { playSound } from '../ui/sound';
 import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
@@ -77,8 +78,23 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
 
   const humanCanUndo = ai ? realMoves(state) > (ai.color === 'black' ? 1 : 0) && !aiTurn : state.moves.length > 0;
 
+  const levelName = ai ? `AI ${AI_LEVEL_NAMES[ai.level]}` : '';
+  const scoreText = `흑 ${black} : 백 ${white}`;
+  const result: ResultInfo | null =
+    r.kind === 'win'
+      ? ai
+        ? r.winner === ai.color
+          ? { tone: 'lose', title: '아쉬워요', subtitle: `${levelName}에게 졌어요 · ${scoreText}` }
+          : { tone: 'win', title: '승리!', subtitle: `${withObjectParticle(levelName)} 이겼어요! · ${scoreText}` }
+        : { tone: 'win', title: `${stoneName(r.winner)} 승리!`, subtitle: scoreText }
+      : r.kind === 'draw'
+        ? { tone: 'draw', title: '무승부', subtitle: scoreText }
+        : null;
+
   return (
     <GameLayout
+      result={result}
+      resultKey={state.moves.length}
       title={ai ? `리버시 · AI ${AI_LEVEL_NAMES[ai.level]}` : '리버시 · 2인'}
       status={status}
       onBack={onBack}

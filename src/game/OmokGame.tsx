@@ -1,9 +1,10 @@
 import { useMemo, useState } from 'react';
-import { AI_LEVEL_NAMES } from '../ai/random';
+import { AI_LEVEL_NAMES, withObjectParticle } from '../ai/random';
 import type { Point } from '../engine/common/types';
 import { checkOmokMove, createOmok, isDoubleThree, playOmok, undoOmok, type OmokState } from '../engine/omok/omok';
 import { BoardCanvas } from '../ui/BoardCanvas';
 import { GameLayout, StoneIcon, stoneName } from '../ui/GameLayout';
+import type { ResultInfo } from '../ui/ResultOverlay';
 import { playSound } from '../ui/sound';
 import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
@@ -74,8 +75,22 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
       </>
     );
 
+  const levelName = ai ? `AI ${AI_LEVEL_NAMES[ai.level]}` : '';
+  const result: ResultInfo | null =
+    r.kind === 'win'
+      ? ai
+        ? r.winner === ai.color
+          ? { tone: 'lose', title: '아쉬워요', subtitle: `${levelName}에게 졌어요. 한 번 더 해 볼까요?` }
+          : { tone: 'win', title: '승리!', subtitle: `${withObjectParticle(levelName)} 이겼어요! 🎉` }
+        : { tone: 'win', title: `${stoneName(r.winner)} 승리!`, subtitle: `${state.moves.length}수 만에 5목 완성` }
+      : r.kind === 'draw'
+        ? { tone: 'draw', title: '무승부', subtitle: '판이 가득 찼어요' }
+        : null;
+
   return (
     <GameLayout
+      result={result}
+      resultKey={state.moves.length}
       title={ai ? `오목 · AI ${AI_LEVEL_NAMES[ai.level]}` : '오목 · 2인'}
       status={status}
       onBack={onBack}
