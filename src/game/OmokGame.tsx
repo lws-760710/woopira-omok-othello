@@ -13,7 +13,7 @@ import { rankName } from '../stats/rank';
 
 /** 오목: AI 대전 또는 로컬 2인 대전 */
 export function OmokGame({ onBack, config }: { onBack: () => void; config: MatchConfig }) {
-  const [state, setState] = useState(() => createOmok());
+  const [state, setState] = useState(() => createOmok({}, config.boardSize ?? 19));
   const [message, setMessage] = useState<string | null>(null);
   const ai = config.ai;
   const [gameId, setGameId] = useState(0);
@@ -108,14 +108,14 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
     <GameLayout
       result={result}
       resultKey={`${gameId}-${state.moves.length}`}
-      title={ai ? `오목 · AI ${AI_LEVEL_NAMES[ai.level]}` : '오목 · 2인'}
+      title={`오목${state.size === 15 ? ' 15줄' : ''} · ${ai ? `AI ${AI_LEVEL_NAMES[ai.level]}` : '2인'}`}
       status={status}
       onBack={onBack}
       canUndo={state.moves.length > (ai && ai.color === 'black' ? 1 : 0) && !aiTurn}
       onUndo={undo}
       onRestart={() => {
         setGameId((g) => g + 1);
-        setState(createOmok(state.rules));
+        setState(createOmok(state.rules, state.size));
         setMessage(null);
       }}
       board={

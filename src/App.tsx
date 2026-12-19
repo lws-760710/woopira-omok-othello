@@ -66,17 +66,20 @@ function Setup({ game, onBack, onStart }: { game: GameKind; onBack: () => void; 
   const key = `hbs.setup.${game}`;
   const saved = (() => {
     try {
-      return JSON.parse(localStorage.getItem(key) ?? '') as { level: AiLevel; color: Stone };
+      return { boardSize: 19 as const, ...(JSON.parse(localStorage.getItem(key) ?? '') as { level: AiLevel; color: Stone; boardSize?: 15 | 19 }) };
     } catch {
-      return { level: 2 as AiLevel, color: 'black' as Stone };
+      return { level: 2 as AiLevel, color: 'black' as Stone, boardSize: 19 as const };
     }
   })();
   const [level, setLevel] = useState<AiLevel>(saved.level);
   const [color, setColor] = useState<Stone>(saved.color);
+  const [boardSize, setBoardSize] = useState<15 | 19>(saved.boardSize === 15 ? 15 : 19);
+  const size = game === 'omok' ? { boardSize } : {};
+  const remember = () => localStorage.setItem(key, JSON.stringify({ level, color, boardSize }));
 
   const startAi = () => {
-    localStorage.setItem(key, JSON.stringify({ level, color }));
-    onStart({ ai: { level, color: color === 'black' ? 'white' : 'black' } });
+    remember();
+    onStart({ ...size, ai: { level, color: color === 'black' ? 'white' : 'black' } });
   };
 
   return (
@@ -88,6 +91,19 @@ function Setup({ game, onBack, onStart }: { game: GameKind; onBack: () => void; 
         <h2>{GAME_NAMES[game]}</h2>
         <span style={{ width: 72 }} />
       </header>
+
+      {game === 'omok' && (
+        <section className="panel">
+          <div className="label">판 크기</div>
+          <div className="seg">
+            {([19, 15] as const).map((n) => (
+              <button key={n} className={`btn seg-item ${n === boardSize ? 'on' : ''}`} onClick={() => setBoardSize(n)} aria-pressed={n === boardSize}>
+                {n === 19 ? '19줄 (바둑판)' : '15줄 (렌주 규격)'}
+              </button>
+            ))}
+          </div>
+        </section>
+      )}
 
       <section className="panel">
         <h3>AI와 대전</h3>
@@ -112,7 +128,13 @@ function Setup({ game, onBack, onStart }: { game: GameKind; onBack: () => void; 
         </button>
       </section>
 
-      <button className="btn big" onClick={() => onStart({})}>
+      <button
+        className="btn big"
+        onClick={() => {
+          remember();
+          onStart(size);
+        }}
+      >
         2인 대전
         <small>한 기기에서 번갈아 두기</small>
       </button>

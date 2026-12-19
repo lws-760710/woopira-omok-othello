@@ -35,7 +35,8 @@ export function BoardCanvas(props: BoardCanvasProps) {
     const wrap = wrapRef.current;
     if (!canvas || !wrap) return;
     const draw = () => {
-      const css = Math.min(wrap.clientWidth, 640);
+      // 가로 폭과 화면 높이(제목·버튼 자리 제외) 중 작은 쪽에 맞춰 최대한 크게
+      const css = Math.max(240, Math.min(wrap.clientWidth, 760, window.innerHeight - 230));
       const dpr = window.devicePixelRatio || 1;
       canvas.style.width = `${css}px`;
       canvas.style.height = `${css}px`;
@@ -71,7 +72,8 @@ export function BoardCanvas(props: BoardCanvasProps) {
 }
 
 function layout(size: number, mode: 'intersection' | 'square', css: number) {
-  const pad = mode === 'intersection' ? css / (size + 1) : css * 0.04;
+  // 오목: 바깥 여백을 한 칸의 0.7배로 줄여 칸을 키운다 / 리버시: 얇은 테두리
+  const pad = mode === 'intersection' ? (css / (size - 1 + 1.4)) * 0.7 : css * 0.03;
   const step = mode === 'intersection' ? (css - pad * 2) / (size - 1) : (css - pad * 2) / size;
   /** 칸 중심 좌표 */
   const center = (i: number) => (mode === 'intersection' ? pad + i * step : pad + (i + 0.5) * step);
@@ -128,8 +130,10 @@ function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasPro
   ctx.fillStyle = ctx.strokeStyle;
   const dots =
     mode === 'intersection' && size === 15
-      ? [[3, 3], [11, 3], [7, 7], [3, 11], [11, 11]]
-      : mode === 'square' && size === 8
+      ? [[3, 3], [11, 3], [7, 7], [3, 11], [11, 11]] // 렌주 표준 화점 5개
+      : mode === 'intersection' && size === 19
+        ? [3, 9, 15].flatMap((x) => [3, 9, 15].map((y) => [x, y])) // 바둑판 화점 9개
+        : mode === 'square' && size === 8
         ? [[2, 2], [6, 2], [2, 6], [6, 6]].map(([x, y]) => [x - 0.5, y - 0.5])
         : [];
   for (const [x, y] of dots) {

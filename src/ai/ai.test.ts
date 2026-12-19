@@ -45,6 +45,14 @@ describe('오목 AI', () => {
     expect([{ x: 3, y: 7 }, { x: 7, y: 7 }, { x: 2, y: 7 }, { x: 8, y: 7 }]).toContainEqual(m);
   });
 
+  it('19줄 판: 첫 수는 가운데, 상대 4를 막는다', () => {
+    expect(chooseOmokMove(createOmok({}, 19), 3)).toEqual({ x: 9, y: 9 });
+    let s = createOmok({}, 19);
+    for (const m of [{ x: 0, y: 18 }, { x: 10, y: 10 }, { x: 2, y: 18 }, { x: 11, y: 10 }, { x: 4, y: 18 }, { x: 12, y: 10 }, { x: 6, y: 18 }, { x: 13, y: 10 }])
+      s = playOmok(s, m);
+    expect([{ x: 9, y: 10 }, { x: 14, y: 10 }]).toContainEqual(chooseOmokMove(s, 4, makeRng(1)));
+  });
+
   it('AI끼리 두어도 항상 둘 수 있는 수만 두고 끝난다', () => {
     for (const level of LEVELS) {
       let s = createOmok();
