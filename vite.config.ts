@@ -4,13 +4,20 @@ import { VitePWA } from 'vite-plugin-pwa';
 
 // GitHub Pages는 /저장소이름/ 아래에서 서비스되므로 배포 빌드에서만 BASE_PATH를 넘긴다
 const base = process.env.BASE_PATH ?? '/';
+// 화면에 보여 줄 버전: 배포 시 커밋 앞 7자리, 로컬은 dev
+const version = (process.env.GITHUB_SHA ?? 'dev').slice(0, 7);
+const buildDate = new Date().toISOString().slice(0, 10);
 
 export default defineConfig({
   base,
+  define: {
+    __APP_VERSION__: JSON.stringify(`${buildDate} · ${version}`),
+  },
   plugins: [
     react(),
     VitePWA({
       registerType: 'autoUpdate',
+      injectRegister: false, // src/pwa.ts에서 직접 등록
       includeAssets: ['favicon.png', 'apple-touch-icon.png'],
       manifest: {
         name: '흑백스톤: 오목 & 리버시',
@@ -31,6 +38,9 @@ export default defineConfig({
       },
       workbox: {
         globPatterns: ['**/*.{js,css,html,png,svg,ico,webmanifest}'],
+        cleanupOutdatedCaches: true,
+        clientsClaim: true,
+        skipWaiting: true,
       },
     }),
   ],
