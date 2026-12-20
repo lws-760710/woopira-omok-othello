@@ -1,4 +1,6 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { AI_CHARACTERS } from '../ai/characters';
+import { AI_LEVEL_NAMES } from '../ai/random';
 import { PUZZLE_REWARD_HINTS, solvedToday } from '../puzzle/daily';
 import { abandonSavedGame, loadSavedGame, savedSummary, type SavedGame } from '../game/resume';
 import { aiConfigFrom, describeSetup, loadSetup, type GameKind } from '../game/setupStore';
@@ -50,6 +52,8 @@ export function Lobby(props: {
     return () => clearTimeout(t);
   }, [stampToast]);
   const [, refresh] = useState(0);
+  const lobbyRef = useRef<HTMLElement>(null);
+  const { zoom, baseW } = useFitZoom(lobbyRef);
 
   return (
     <div className="lobby-screen">
@@ -67,7 +71,7 @@ export function Lobby(props: {
         <SoundButtons key={String(welcome)} textSizeButton />
       </header>
 
-      <main className="lobby">
+      <main className={`lobby${baseW === BASE_W_WIDE ? ' lobby-wide' : ''}`} ref={lobbyRef} style={{ maxWidth: baseW, ...(zoom !== 1 ? { zoom } : {}) }}>
         <ProfileBar key={String(welcome)} stats={stats} streak={currentStreak(attend)} onMyInfo={props.onMyInfo} />
 
         {saved && (
@@ -95,7 +99,9 @@ export function Lobby(props: {
               <div className="tile-icon" aria-hidden="true">💡</div>
               <div className="tile-body">
                 <div className="tile-title">힌트 {hintsLeft()}개</div>
-                <p>연습 대국에서 💡 버튼으로 써요 · 매일 {FREE_HINTS_PER_DAY}개 무료</p>
+                <p>
+                  연습 대국에서 💡 버튼으로 써요 · <span className="nowrap">매일 {FREE_HINTS_PER_DAY}개 무료</span>
+                </p>
               </div>
             </div>
             <button className="today-tile puzzle-tile" onClick={props.onPuzzle}>
@@ -226,6 +232,7 @@ function GameCard(props: {
             <span>{played ? `${t.win}승 ${t.lose}패${t.draw ? ` ${t.draw}무` : ''}` : '첫 대국을 둬 보세요'}</span>
           </div>
         </div>
+        <NextOpponent g={g} level={setup.level} />
         <button className="btn big primary" onClick={() => props.onPlay(kind, aiConfigFrom(kind, setup))}>
           ▶ 바로 시작
           <small>{describeSetup(kind, setup)}</small>
@@ -241,6 +248,105 @@ function GameCard(props: {
       </div>
     </article>
   );
+}
+
+/** 카드 안: '바로 시작'으로 만날 AI 캐릭터, 그 상대와의 전적, 최근 결과 */
+function NextOpponent({ g, level }: { g: GameStats; level: keyof typeof AI_CHARACTERS }) {
+  const ch = AI_CHARACTERS[level];
+  const r = g.vsAi[level];
+  const vs = r.win + r.lose + r.draw;
+  const recent = g.recent.slice(-RECENT_SHOWN);
+  const mark = { win: '승', lose: '패', draw: '무' } as const;
+  return (
+    <div className="next-opp">
+      <div className="next-opp-who">
+        <span className="opp-face" aria-hidden="true">
+          {ch.emoji}
+        </span>
+        <div className="opp-text">
+          <b>
+            다음 상대 · {ch.name} <small>{AI_LEVEL_NAMES[level]}</small>
+          </b>
+          <span>{vs ? `상대 전적 ${r.win}승 ${r.lose}패${r.draw ? ` ${r.draw}무` : ''}` : ch.intro}</span>
+        </div>
+      </div>
+      <div className="recent-row">
+        <span className="recent-label">최근</span>
+        {recent.length ? (
+          <span className="recent-marks" aria-label={`최근 ${recent.length}판 결과`}>
+            {recent.map((o, i) => (
+              <span key={i} className={`rmark ${o}`}>
+                {mark[o]}
+              </span>
+            ))}
+          </span>
+        ) : (
+          <span className="recent-none">아직 기록이 없어요</span>
+        )}
+        {g.streak >= 2 && <span className="chip fire">🔥 {g.streak}연승</span>}
+      </div>
+    </div>
+  );
+}
+const RECENT_SHOWN = 8;
+
+/**
+ * 넓은 창에서는 로비 전체(글자·버튼·카드)를 화면 크기에 비례해 키운다.
+ * 기준 폭 BASE_W에서의 원래 높이를 재서, 창 폭과 높이 중 먼저 닿는 쪽까지만 키움.
+ * 넓은 창에서는 높이가 모자라면 MIN_ZOOM_WIDE까지 줄여 한 화면에 담는다.
+ */
+const BASE_W = 1040;
+const BASE_W_TALL = 860;
+const BASE_W_WIDE = 1280;
+const MAX_ZOOM = 1.9;
+const MIN_ZOOM_WIDE = 0.85;
+function useFitZoom(ref: React.RefObject<HTMLElement | null>): { zoom: number; baseW: number } {
+  const [zoom, setZoom] = useState(1);
+  const [baseW, setBaseW] = useState(BASE_W);
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el) return;
+    let frame = 0;
+    const fit = () => {
+      const box = el.parentElement;
+      if (!box) return;
+      const bar = box.querySelector('.appbar') as HTMLElement | null;
+      const top = bar ? bar.getBoundingClientRect().bottom + scrollY : 0;
+      const availW = box.clientWidth;
+      const availH = innerHeight - top - (innerWidth >= 900 ? 18 : 0);
+      const cur = parseFloat(el.style.zoom || '1') || 1;
+      const naturalH = el.getBoundingClientRect().height / cur; // 확대 전 높이
+      // 세로로 긴 창은 기준 폭을 좁혀서, 폭에 맞춰 키운 만큼 남는 높이도 쓰게 한다
+      // 가로로 아주 넓은 창(노트북·와이드 모니터)은 카드를 옆으로 눕힌 배치로 폭을 더 쓴다
+      const ratio = availW / availH;
+      const base = ratio < 1.1 ? BASE_W_TALL : ratio > 1.45 && availW >= 900 ? BASE_W_WIDE : BASE_W;
+      if (base !== baseW) {
+        setBaseW(base);
+        return; // 폭이 바뀐 뒤 ResizeObserver가 다시 부른다
+      }
+      const naturalW = Math.min(base, availW);
+      // 넓지만 낮은 창(노트북)은 스크롤이 생기지 않게 조금 줄이는 것까지 허용
+      const minZ = innerWidth >= 900 ? MIN_ZOOM_WIDE : 1;
+      const z = Math.max(minZ, Math.min(availW / naturalW, availH / naturalH, MAX_ZOOM));
+      const next = Math.abs(z - 1) > 0.03 ? Math.floor(z * 100) / 100 : 1;
+      if (Math.abs(next - cur) > 0.01) setZoom(next);
+    };
+    const run = () => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(fit);
+    };
+    run();
+    addEventListener('resize', run);
+    // 글자 크기 변경·이어하기 카드 등으로 내용 높이가 바뀌면 다시 맞춘다
+    const ro = new ResizeObserver(run);
+    ro.observe(el);
+    return () => {
+      cancelAnimationFrame(frame);
+      ro.disconnect();
+      removeEventListener('resize', run);
+    };
+  }, [ref, baseW]);
+  return { zoom, baseW };
 }
 
 /** 다음 출석 보상까지 남은 날 */

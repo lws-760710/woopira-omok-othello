@@ -61,6 +61,15 @@ describe('전적 저장', () => {
     expect(st.omok.rank.step).toBeGreaterThan(0);
   });
 
+  it('최근 결과는 최근 10판만 순서대로 남긴다', () => {
+    const s = memStorage();
+    for (let i = 0; i < 12; i++) recordAiGame('omok', 2, i % 3 === 0 ? 'lose' : 'win', s);
+    const r = loadStats(s).omok.recent;
+    expect(r).toHaveLength(10);
+    expect(r.slice(-3)).toEqual(['lose', 'win', 'win']);
+    expect(loadStats(s).reversi.recent).toEqual([]);
+  });
+
   it('초기화와 깨진 데이터', () => {
     const s = memStorage();
     recordAiGame('omok', 2, 'win', s);

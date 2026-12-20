@@ -627,14 +627,38 @@ html { background: #2b1a0c; }
 .layout-wide.puzzle-screen .controls { grid-template-columns: 1fr; }
 .layout-stack.puzzle-screen .board-col { gap: 8px; }
 
-/* 로비: 큰 화면에서는 게임 카드가 남는 높이를 받아 화면을 채운다 (창 크기에 따라 늘었다 줄었다) */
-@media (min-width: 720px) and (min-height: 700px) {
-  .lobby-games { flex: 1 1 auto; align-items: stretch; }
-  .game-card .game-art { flex: 1 1 auto; height: auto; min-height: 120px; }
-  .game-card .game-art .mini-board { width: clamp(88px, 16dvh, 220px); height: clamp(88px, 16dvh, 220px); border-radius: clamp(12px, 2dvh, 28px); }
-  .game-card .btn.big { padding-block: clamp(12px, 2.2dvh, 26px); font-size: clamp(1.2rem, 2.6dvh, 1.7rem); }
-  .lobby .maker { margin-top: 0; }
+/* 로비: 넓은 창에서는 Lobby.tsx(useFitZoom)가 전체를 비례 확대한다. 빈 공간을 늘리지 않고 내용이 커진다 */
+.lobby-screen > .lobby { flex: 0 0 auto; max-width: 1040px; margin-block: 0 auto; }
+.lobby .maker { margin-top: 0; }
+@media (min-width: 720px) { .lobby-games { align-items: stretch; } }
+.next-opp { display: flex; flex-direction: column; gap: 8px; background: #f7ecdb; border-radius: 14px; padding: 10px 12px; }
+.next-opp-who { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.opp-face { width: 44px; height: 44px; flex: none; border-radius: 50%; background: #fffaf2; display: grid; place-items: center; font-size: 1.6rem; box-shadow: 0 2px 6px rgba(74, 44, 20, 0.15); }
+.opp-text { display: flex; flex-direction: column; min-width: 0; line-height: 1.3; }
+.opp-text b { font-size: 1rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.opp-text b small { font-size: 0.78rem; font-weight: 700; color: #8a5a2b; background: #f1e2c8; border-radius: 999px; padding: 1px 7px; margin-left: 2px; }
+.opp-text span { font-size: 0.85rem; color: #7a6450; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.recent-row { display: flex; align-items: center; gap: 8px; min-height: 26px; }
+.recent-label { font-size: 0.8rem; color: #7a6450; font-weight: 700; flex: none; }
+.recent-marks { display: flex; gap: 4px; flex-wrap: nowrap; overflow: hidden; }
+.rmark { width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; font-size: 0.72rem; font-weight: 800; color: #fff; flex: none; }
+.rmark.win { background: #2f7d4f; }
+.rmark.lose { background: #b84a3a; }
+.rmark.draw { background: #9a8a78; }
+.recent-none { font-size: 0.85rem; color: #a08b77; }
+.recent-row .chip { margin-left: auto; }
+/* 가로로 아주 넓은 창: 게임 카드를 옆으로 눕혀(그림 왼쪽, 내용 오른쪽) 높이를 아끼고 폭을 쓴다 */
+.lobby-wide .game-card { flex-direction: row; }
+.lobby-wide .game-card .game-art { width: 30%; height: auto; flex: none; }
+.lobby-wide .game-card .game-art .mini-board { width: 104px; height: 104px; }
+.lobby-wide .game-card-body { min-width: 0; }
+/* 넓고 낮은 창: 카드 그림 띠를 얇게 */
+@media (min-width: 720px) and (max-height: 760px) {
+  .lobby:not(.lobby-wide) .game-art { height: 64px; }
+  .game-art .mini-board { width: 52px; height: 52px; }
+  .lobby { gap: 10px; }
 }
 @media (min-width: 1000px) { .today-grid { grid-template-columns: 1fr 1fr 1fr; } }
 .today-tile { min-height: 76px; }
 .nowrap { white-space: nowrap; }
+@media (max-width: 520px) { .recent-marks .rmark:nth-last-child(n+6) { display: none; } }
