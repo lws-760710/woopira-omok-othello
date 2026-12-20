@@ -10,8 +10,9 @@ import { aiConfigFrom, loadSetup, saveSetup, type GameKind } from './game/setupS
 import { Lobby } from './ui/Lobby';
 import { MyInfo } from './ui/MyInfo';
 import { ScreenBar } from './ui/ScreenBar';
+import { PuzzleScreen } from './puzzle/PuzzleScreen';
 import './app.css';
-type Screen = { name: 'menu' } | { name: 'me' } | { name: 'setup'; game: GameKind } | { name: 'play'; game: GameKind; config: MatchConfig; resume?: Point[] };
+type Screen = { name: 'menu' } | { name: 'me' } | { name: 'puzzle' } | { name: 'setup'; game: GameKind } | { name: 'play'; game: GameKind; config: MatchConfig; resume?: Point[] };
 
 const GAME_NAMES: Record<GameKind, string> = { omok: '오목', reversi: '리버시' };
 const LEVELS: AiLevel[] = [1, 2, 3, 4, 5];
@@ -46,10 +47,11 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
     );
   }
   if (screen.name === 'me') return <MyInfo onBack={menu} />;
+  if (screen.name === 'puzzle') return <PuzzleScreen onBack={menu} />;
   if (screen.name === 'setup') {
     return <Setup game={screen.game} onBack={menu} onStart={(config) => play(screen.game, config)} />;
   }
-  return <Lobby onPlay={play} onResume={resume} onSetup={(game) => setScreen({ name: 'setup', game })} onMyInfo={() => setScreen({ name: 'me' })} />;
+  return <Lobby onPlay={play} onResume={resume} onPuzzle={() => setScreen({ name: 'puzzle' })} onSetup={(game) => setScreen({ name: 'setup', game })} onMyInfo={() => setScreen({ name: 'me' })} />;
 }
 
 function Setup({ game, onBack, onStart }: { game: GameKind; onBack: () => void; onStart: (c: MatchConfig) => void }) {

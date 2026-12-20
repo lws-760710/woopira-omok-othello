@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { PUZZLE_REWARD_HINTS, solvedToday } from '../puzzle/daily';
 import { abandonSavedGame, loadSavedGame, savedSummary, type SavedGame } from '../game/resume';
 import { aiConfigFrom, describeSetup, loadSetup, type GameKind } from '../game/setupStore';
 import type { MatchConfig } from '../game/types';
@@ -28,6 +29,7 @@ export function Lobby(props: {
   onSetup: (game: GameKind) => void;
   onMyInfo: () => void;
   onResume: (g: SavedGame) => void;
+  onPuzzle: () => void;
 }) {
   const stats = loadStats();
   const [saved, setSaved] = useState(loadSavedGame);
@@ -96,15 +98,16 @@ export function Lobby(props: {
                 <p>연습 대국에서 막힐 때 · 매일 {FREE_HINTS_PER_DAY}개 무료</p>
               </div>
             </div>
-            <div className="today-tile soon">
+            <button className="today-tile puzzle-tile" onClick={props.onPuzzle}>
               <div className="tile-icon" aria-hidden="true">🧩</div>
               <div className="tile-body">
                 <div className="tile-title">
-                  오늘의 묘수 · 랭킹 <span className="soon-badge">준비 중</span>
+                  오늘의 묘수 <span className="puzzle-count">{solvedToday()}/3</span>
                 </div>
-                <p>매일 새 오목 문제와 전체 순위</p>
+                <p>{solvedToday() >= 3 ? '오늘 문제를 다 풀었어요! 내일 또 만나요' : `매일 새 오목 문제 3개 · 풀면 힌트 +${PUZZLE_REWARD_HINTS}`}</p>
               </div>
-            </div>
+              <span className="tile-go" aria-hidden="true">›</span>
+            </button>
           </div>
         </section>
 
