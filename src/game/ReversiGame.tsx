@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AI_LEVEL_NAMES, withObjectParticle } from '../ai/random';
 import type { Point, Stone } from '../engine/common/types';
 import { opponent } from '../engine/common/types';
@@ -33,6 +33,8 @@ export function ReversiGame({ onBack, config, resume }: { onBack: () => void; co
   // 시간패·기권으로 끝난 판: 진 쪽 색 (resigned면 기권)
   const [timeoutLoser, setTimeoutLoser] = useState<Stone | null>(null);
   const [resigned, setResigned] = useState(false);
+  // 끝난 판 복기: 몇 번째 수까지 보여 줄지
+  const [reviewAt, setReviewAt] = useState<number | null>(null);
   const playing = state.result.kind === 'playing' && !timeoutLoser;
   const aiTurn = !!ai && playing && state.turn === ai.color;
   const timer = useMoveTimer(ranked, playing && !aiTurn, state.moves.length, gameId, () => {
@@ -150,6 +152,12 @@ export function ReversiGame({ onBack, config, resume }: { onBack: () => void; co
   };
   const players = { top: playerOf(other(myColor)), bottom: playerOf(myColor) };
   // 내가 한 수라도 두었고 아직 안 끝난 판
+  const reviewing = reviewAt !== null && reviewAt < realMoves(state);
+  const shown = useMemo(
+    () => (reviewing ? replayReversi(state.moves.filter((m): m is Point => m !== null).slice(0, reviewAt!)) : state),
+    [reviewing, reviewAt, state],
+  );
+  const shownLast = [...shown.moves].reverse().find((m): m is Point => m !== null) ?? null;
   const inProgress = playing && state.moves.length > (ai && ai.color === 'black' ? 1 : 0);
   // 두는 중인 판은 수마다 기기에 저장 (앱이 꺼져도 로비에서 이어 두기)
   useEffect(() => {
@@ -183,7 +191,9 @@ export function ReversiGame({ onBack, config, resume }: { onBack: () => void; co
         if (ranked && ai && inProgress) recordAiGame('reversi', ai.level, 'lose');
         clearSavedGame();
       }}
+      review={playing ? undefined : { at: reviewAt, total: realMoves(state), set: setReviewAt }}
       onRestart={() => {
+        setReviewAt(null);
         setGameId((g) => g + 1);
         setTimeoutLoser(null);
         setResigned(false);
@@ -192,11 +202,11 @@ export function ReversiGame({ onBack, config, resume }: { onBack: () => void; co
       board={
         <BoardCanvas
           size={state.size}
-          board={state.board}
+          board={shown.board}
           mode="square"
-          lastMove={lastReal}
-          hints={hints}
-          disabled={!playing || aiTurn}
+          lastMove={reviewing ? shownLast : lastReal}
+          hints={reviewing ? [] : hints}
+          disabled={!playing || aiTurn || reviewing}
           onPlay={onPlay}
           ghostColor={playing && !aiTurn ? state.turn : undefined}
           suggest={suggest}

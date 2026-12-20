@@ -90,11 +90,14 @@ export function GameLayout(props: {
   game?: 'omok' | 'reversi';
   /** 연습 대국 힌트 버튼 */
   hint?: { left: number; busy: boolean; enabled: boolean; onHint: () => void };
+  /** 끝난 판 복기: 몇 번째 수까지 보여 줄지 (null이면 복기 아님) */
+  review?: { at: number | null; total: number; set: (at: number | null) => void };
 }) {
   const [rulesOpen, setRulesOpen] = useState(() => !!props.game && !rulesSeen(props.game));
   const [infoOpen, setInfoOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
   const [name, ...rest] = props.title.split(' · ');
+  const rv = props.review;
 
   // 대국 중에 브라우저 탭을 닫거나 새로고침하려 하면 한 번 묻는다
   useEffect(() => {
@@ -142,6 +145,9 @@ export function GameLayout(props: {
               <div className="status" role="status">
                 {props.status}
               </div>
+              {rv && rv.at !== null ? (
+                <ReviewBar at={rv.at} total={rv.total} set={rv.set} />
+              ) : (
               <div className="controls">
                 <button className="btn soft" onClick={props.onUndo} disabled={!props.canUndo}>
                   ↩ 무르기
@@ -160,12 +166,18 @@ export function GameLayout(props: {
                     💡 {props.hint.busy ? '…' : `힌트 ${props.hint.left}`}
                   </button>
                 )}
+                {rv && !props.inProgress && !!props.result && rv.total > 0 && (
+                  <button className="btn soft" onClick={() => rv.set(0)}>
+                    🔍 복기
+                  </button>
+                )}
                 {props.info && (
                   <button className="btn soft info-toggle" onClick={() => setInfoOpen((o) => !o)} aria-expanded={infoOpen}>
                     {infoOpen ? '정보 닫기' : '📊 전적'}
                   </button>
                 )}
               </div>
+              )}
               <div className={`side-info ${infoOpen ? 'open' : ''}`}>
                 {props.info}
                 {props.footer}
@@ -174,7 +186,14 @@ export function GameLayout(props: {
           </aside>
         </div>
       </div>
-      {props.result && <ResultOverlay key={props.resultKey} result={props.result} onRetry={props.onRestart} />}
+      {props.result && (
+        <ResultOverlay
+          key={props.resultKey}
+          result={props.result}
+          onRetry={props.onRestart}
+          onReview={props.review && props.review.total > 0 ? () => props.review!.set(0) : undefined}
+        />
+      )}
       {rulesOpen && props.game && (
         <RulesDialog
           game={props.game}
@@ -213,6 +232,44 @@ function ConfirmDialog({ kind, ranked, onCancel, onConfirm }: { kind: ConfirmKin
           </button>
         </div>
       </div>
+    </div>
+  );
+}
+
+/** 복기: 처음·한 수 뒤로·한 수 앞으로·끝, 몇 번째 수인지 */
+function ReviewBar({ at, total, set }: { at: number; total: number; set: (at: number | null) => void }) {
+  // 키보드 ← → 로도 넘기기
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'ArrowLeft') set(Math.max(0, at - 1));
+      else if (e.key === 'ArrowRight') set(Math.min(total, at + 1));
+      else if (e.key === 'Escape') set(null);
+    };
+    window.addEventListener('keydown', onKey);
+    return () => window.removeEventListener('keydown', onKey);
+  }, [at, total, set]);
+  return (
+    <div className="review-bar" role="group" aria-label="복기">
+      <div className="review-nav">
+        <button className="btn soft" onClick={() => set(0)} disabled={at === 0} aria-label="처음으로">
+          ⏮
+        </button>
+        <button className="btn soft" onClick={() => set(Math.max(0, at - 1))} disabled={at === 0} aria-label="한 수 뒤로">
+          ◀
+        </button>
+        <span className="review-count">
+          <b>{at}</b> / {total}수
+        </span>
+        <button className="btn soft" onClick={() => set(Math.min(total, at + 1))} disabled={at >= total} aria-label="한 수 앞으로">
+          ▶
+        </button>
+        <button className="btn soft" onClick={() => set(total)} disabled={at >= total} aria-label="끝으로">
+          ⏭
+        </button>
+      </div>
+      <button className="btn primary review-close" onClick={() => set(null)}>
+        복기 끝
+      </button>
     </div>
   );
 }

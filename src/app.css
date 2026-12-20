@@ -565,3 +565,11 @@ html { background: #2b1a0c; }
 .resume-sub { color: #7a6450; font-size: 0.9rem; margin-top: 2px; }
 .resume-actions { display: flex; gap: 8px; margin-left: auto; }
 .resume-actions .btn { padding: 10px 14px; white-space: nowrap; }
+
+/* ---- 복기 ---- */
+.review-bar { display: flex; flex-direction: column; gap: 8px; align-items: stretch; }
+.review-nav { display: flex; align-items: center; justify-content: center; gap: 6px; }
+.review-nav .btn { min-width: 48px; padding: 10px 8px; font-size: 1.05rem; }
+.review-count { min-width: 92px; text-align: center; color: #4a2c14; font-size: 1.05rem; }
+.review-count b { font-size: 1.3rem; }
+.review-close { align-self: center; padding: 8px 22px; }
