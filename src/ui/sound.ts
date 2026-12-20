@@ -70,7 +70,7 @@ function playStoneSample(ac: AudioContext, t: number): boolean {
 }
 
 /**
- * 결과 창 징글 (Kenney Music Jingles, CC0, AUDIO.md 참고)
+ * 결과 창 징글 (승리: Kenney Music Jingles CC0, 패배: FluidR3 MIT 사운드폰트로 연주, AUDIO.md 참고)
  * 첫 소리를 낼 때 미리 불러 두고, 못 불러오면 아래 합성음으로 대신한다.
  */
 type Jingle = 'victory' | 'lose';
