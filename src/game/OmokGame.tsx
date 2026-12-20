@@ -12,7 +12,7 @@ import { useRecordResult } from './useRecordResult';
 import { useMoveTimer } from './useMoveTimer';
 import type { Stone } from '../engine/common/types';
 import { rankName } from '../stats/rank';
-import { loadStats } from '../stats/stats';
+import { loadStats, recordAiGame } from '../stats/stats';
 import { loadNickname } from '../profile';
 import type { PlayerInfo } from '../ui/GameLayout';
 import { MatchInfo } from '../ui/MatchInfo';
@@ -26,7 +26,9 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
   const [gameId, setGameId] = useState(0);
   // 정규 대국(초읽기·무르기 없음·급수 반영). AI 대전에서만, 기본값
   const ranked = !!ai && config.ranked !== false;
+  // 시간패·기권으로 끝난 판: 진 쪽 색 (resigned면 기권)
   const [timeoutLoser, setTimeoutLoser] = useState<Stone | null>(null);
+  const [resigned, setResigned] = useState(false);
   const playing = state.result.kind === 'playing' && !timeoutLoser;
   const aiTurn = !!ai && playing && state.turn === ai.color;
   const timer = useMoveTimer(ranked, playing && !aiTurn, state.moves.length, gameId, () => {
@@ -99,9 +101,9 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
     r.kind === 'win'
       ? ai
         ? r.winner === ai.color
-          ? { tone: 'lose', title: timeoutLoser ? '시간패' : '아쉬워요', subtitle: timeoutLoser ? '초읽기를 모두 써서 시간이 다 됐어요' : `${levelName}에게 졌어요. 한 번 더 해 볼까요?` }
+          ? { tone: 'lose', title: resigned ? '기권패' : timeoutLoser ? '시간패' : '아쉬워요', subtitle: resigned ? '기권으로 대국을 마쳤어요' : timeoutLoser ? '초읽기를 모두 써서 시간이 다 됐어요' : `${levelName}에게 졌어요. 한 번 더 해 볼까요?` }
           : { tone: 'win', title: '승리!', subtitle: `${withObjectParticle(levelName)} 이겼어요! 🎉` }
-        : { tone: 'win', title: `${stoneName(r.winner)} 승리!`, subtitle: `${state.moves.length}수 만에 5목 완성` }
+        : { tone: 'win', title: `${stoneName(r.winner)} 승리!`, subtitle: resigned ? `${stoneName(other(r.winner))} 기권` : timeoutLoser ? '시간 초과' : `${state.moves.length}수 만에 5목 완성` }
       : r.kind === 'draw'
         ? { tone: 'draw', title: '무승부', subtitle: '판이 가득 찼어요' }
         : null;
@@ -134,6 +136,8 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
     };
   };
   const players = { top: playerOf(other(myColor)), bottom: playerOf(myColor) };
+  // 내가 한 수라도 두었고 아직 안 끝난 판
+  const inProgress = playing && state.moves.length > (ai && ai.color === 'black' ? 1 : 0);
 
   return (
     <GameLayout
@@ -147,9 +151,21 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
       onBack={onBack}
       canUndo={!ranked && playing && state.moves.length > (ai && ai.color === 'black' ? 1 : 0) && !aiTurn}
       onUndo={undo}
+      ranked={ranked}
+      inProgress={inProgress}
+      onResign={() => {
+        // AI 대전은 내가, 2인 대전은 지금 차례인 사람이 기권
+        setTimeoutLoser(ai ? myColor : state.turn);
+        setResigned(true);
+      }}
+      onAbandon={() => {
+        // 정규 대국을 중간에 그만두면 패배로 기록 (급수 부풀리기 방지)
+        if (ranked && ai && inProgress) recordAiGame('omok', ai.level, 'lose');
+      }}
       onRestart={() => {
         setGameId((g) => g + 1);
         setTimeoutLoser(null);
+        setResigned(false);
         setState(createOmok(state.rules, state.size));
         setMessage(null);
       }}

@@ -3,7 +3,7 @@ import { AI_LEVEL_NAMES, withObjectParticle } from '../ai/random';
 import type { Point, Stone } from '../engine/common/types';
 import { opponent } from '../engine/common/types';
 import { countStones, createReversi, getLegalMoves, isLegalReversiMove, playReversi, undoReversi, type ReversiState } from '../engine/reversi/reversi';
-import { BoardCanvas } from '../ui/BoardCanvas';
+import { BoardCanvas, diffBoards, FLIP_MS } from '../ui/BoardCanvas';
 import { GameLayout, StoneIcon, stoneName } from '../ui/GameLayout';
 import type { ResultInfo } from '../ui/ResultOverlay';
 import { playSound } from '../ui/sound';
@@ -12,7 +12,7 @@ import { useAiTurn } from './useAiTurn';
 import { useRecordResult } from './useRecordResult';
 import { useMoveTimer } from './useMoveTimer';
 import { rankName } from '../stats/rank';
-import { loadStats } from '../stats/stats';
+import { loadStats, recordAiGame } from '../stats/stats';
 import { loadNickname } from '../profile';
 import type { PlayerInfo } from '../ui/GameLayout';
 import { MatchInfo } from '../ui/MatchInfo';
@@ -28,7 +28,9 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
   const [gameId, setGameId] = useState(0);
   // 정규 대국(초읽기·무르기 없음·급수 반영). AI 대전에서만, 기본값
   const ranked = !!ai && config.ranked !== false;
+  // 시간패·기권으로 끝난 판: 진 쪽 색 (resigned면 기권)
   const [timeoutLoser, setTimeoutLoser] = useState<Stone | null>(null);
+  const [resigned, setResigned] = useState(false);
   const playing = state.result.kind === 'playing' && !timeoutLoser;
   const aiTurn = !!ai && playing && state.turn === ai.color;
   const timer = useMoveTimer(ranked, playing && !aiTurn, state.moves.length, gameId, () => {
@@ -44,7 +46,10 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
     const next = playReversi(s, p);
     setState(next);
     playSound(next.result.kind !== 'playing' ? 'win' : 'place');
-    setTimeout(() => playSound('flip'), 70);
+    // 뒤집히는 돌마다 '딱' 소리 (판 그림의 뒤집기 순서와 맞춤)
+    const d = diffBoards(s.size, s.board, next.board);
+    const delays = [...(d?.flips.values() ?? [])].sort((a, b) => a - b).slice(0, 10);
+    for (const ms of delays) setTimeout(() => playSound('flip'), ms + FLIP_MS / 2);
   };
 
   const thinking = useAiTurn(aiTurn && ai ? { game: 'reversi', state, level: ai.level } : null, (p) => {
@@ -102,9 +107,9 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
     r.kind === 'win'
       ? ai
         ? r.winner === ai.color
-          ? { tone: 'lose', title: timeoutLoser ? '시간패' : '아쉬워요', subtitle: timeoutLoser ? '초읽기를 모두 써서 시간이 다 됐어요' : `${levelName}에게 졌어요 · ${scoreText}` }
+          ? { tone: 'lose', title: resigned ? '기권패' : timeoutLoser ? '시간패' : '아쉬워요', subtitle: resigned ? '기권으로 대국을 마쳤어요' : timeoutLoser ? '초읽기를 모두 써서 시간이 다 됐어요' : `${levelName}에게 졌어요 · ${scoreText}` }
           : { tone: 'win', title: '승리!', subtitle: `${withObjectParticle(levelName)} 이겼어요! · ${scoreText}` }
-        : { tone: 'win', title: `${stoneName(r.winner)} 승리!`, subtitle: scoreText }
+        : { tone: 'win', title: `${stoneName(r.winner)} 승리!`, subtitle: resigned ? `${stoneName(other(r.winner))} 기권` : scoreText }
       : r.kind === 'draw'
         ? { tone: 'draw', title: '무승부', subtitle: scoreText }
         : null;
@@ -137,6 +142,8 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
     };
   };
   const players = { top: playerOf(other(myColor)), bottom: playerOf(myColor) };
+  // 내가 한 수라도 두었고 아직 안 끝난 판
+  const inProgress = playing && state.moves.length > (ai && ai.color === 'black' ? 1 : 0);
 
   return (
     <GameLayout
@@ -150,9 +157,21 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
       onBack={onBack}
       canUndo={!ranked && playing && humanCanUndo}
       onUndo={undo}
+      ranked={ranked}
+      inProgress={inProgress}
+      onResign={() => {
+        // AI 대전은 내가, 2인 대전은 지금 차례인 사람이 기권
+        setTimeoutLoser(ai ? myColor : state.turn);
+        setResigned(true);
+      }}
+      onAbandon={() => {
+        // 정규 대국을 중간에 그만두면 패배로 기록 (급수 부풀리기 방지)
+        if (ranked && ai && inProgress) recordAiGame('reversi', ai.level, 'lose');
+      }}
       onRestart={() => {
         setGameId((g) => g + 1);
         setTimeoutLoser(null);
+        setResigned(false);
         setState(createReversi());
       }}
       board={
