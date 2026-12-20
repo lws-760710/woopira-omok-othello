@@ -32,8 +32,8 @@ MIT License 고지: Permission is hereby granted, free of charge, to any person 
 - 승리: `jingles_SAX10` + `jingles_STEEL10` + `jingles_PIZZI10`을 겹쳐 합주로 만듦
 - 가공: ffmpeg로 섞고 짧은 울림(aecho)을 더한 뒤 음량 맞춤(loudnorm -16 LUFS), MP3 160k
 
-패배 결과 창 소리(`public/sounds/lose.mp3`)는 직접 쓴 짧은 트롬본 악절("와-와-와-와아~", B♭→A→A♭→G, 끝음을 떨며 내림)을
-실제 악기 녹음 음원 모음 FluidR3 GM 사운드폰트로 연주시켜 만들었습니다(fluidsynth로 렌더, 약 3초).
+패배 결과 창 소리(`public/sounds/lose.mp3`)는 직접 쓴 짧은 악절(현악+호른, F단조 화음 → C장조 화음, "아깝다, 다음엔 이기자")을
+실제 악기 녹음 음원 모음 FluidR3 GM 사운드폰트로 연주시켜 만들었습니다(fluidsynth로 렌더, 2.5초).
 
 - 사운드폰트: FluidR3_GM.sf2, Copyright (c) 2000-2002, 2008 Frank Wen, MIT 라이선스 (Ubuntu `fluid-soundfont-gm` 패키지)
 
