@@ -30,6 +30,6 @@ MIT License 고지: Permission is hereby granted, free of charge, to any person 
 - 출처: Music Jingles by Kenney Vleugels (https://kenney.nl/assets/music-jingles)
 - 라이선스: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), 상업적 사용 가능, 표기 의무 없음(표기 권장)
 - 승리: `jingles_SAX10` + `jingles_STEEL10` + `jingles_PIZZI10`을 겹쳐 합주로 만듦
-- 패배: `jingles_PIZZI11`
+- 패배: `jingles_SAX07` (색소폰이 반음씩 내려가는 아쉬움)
 - 가공: ffmpeg로 섞고 짧은 울림(aecho)을 더한 뒤 음량 맞춤(loudnorm -16 LUFS), MP3 160k
 - 파일을 못 불러오면 코드 합성음으로 대신합니다. 징글이 나오는 동안 배경음악은 잠깐 작아집니다.
