@@ -16,7 +16,19 @@ const CONFETTI_COLORS = ['#ff6b6b', '#ffd43b', '#69db7c', '#4dabf7', '#da77f2', 
  * 승리줄을 먼저 볼 수 있게 조금 늦게 뜨고, 승리면 색종이가 떨어진다.
  * 결과가 바뀔 때마다 새로 그리도록 부모에서 key를 바꿔 준다.
  */
-export function ResultOverlay({ result, onRetry, onReview }: { result: ResultInfo; onRetry: () => void; onReview?: () => void }) {
+export function ResultOverlay({
+  result,
+  onRetry,
+  onReview,
+  onHome,
+  onSwitch,
+}: {
+  result: ResultInfo;
+  onRetry: () => void;
+  onReview?: () => void;
+  onHome?: () => void;
+  onSwitch?: { label: string; run: () => void };
+}) {
   const [visible, setVisible] = useState(false);
   const [closed, setClosed] = useState(false);
 
@@ -73,20 +85,36 @@ export function ResultOverlay({ result, onRetry, onReview }: { result: ResultInf
           <button className="btn big primary" onClick={onRetry} autoFocus>
             {result.tone === 'lose' ? '다시 도전' : '한 판 더'}
           </button>
-          {onReview && (
-            <button
-              className="btn"
-              onClick={() => {
-                setClosed(true);
-                onReview();
-              }}
-            >
-              🔍 복기
-            </button>
+          {(onHome || onSwitch) && (
+            <div className="result-row">
+              {onHome && (
+                <button className="btn soft" onClick={onHome}>
+                  🏠 로비로
+                </button>
+              )}
+              {onSwitch && (
+                <button className="btn soft" onClick={onSwitch.run}>
+                  {onSwitch.label}
+                </button>
+              )}
+            </div>
           )}
-          <button className="btn ghost" onClick={() => setClosed(true)}>
-            판 보기
-          </button>
+          <div className="result-row small">
+            {onReview && (
+              <button
+                className="btn ghost"
+                onClick={() => {
+                  setClosed(true);
+                  onReview();
+                }}
+              >
+                🔍 복기
+              </button>
+            )}
+            <button className="btn ghost" onClick={() => setClosed(true)}>
+              판 보기
+            </button>
+          </div>
         </div>
       </div>
     </div>

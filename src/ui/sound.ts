@@ -34,6 +34,51 @@ export function isMuted() {
   return muted;
 }
 
+/**
+ * 바둑돌이 나무판에 '딱' 놓이는 소리 (직접 합성, 외부 음원 없음)
+ * - 부딪히는 순간의 아주 짧은 잡음(딱)
+ * - 단단한 돌이 내는 짧고 높은 울림
+ * - 나무판이 받아 주는 낮고 둥근 울림(통)
+ * 매번 음높이를 조금씩 흔들어 같은 소리가 기계적으로 반복되지 않게 한다.
+ */
+export function stoneClack(ac: BaseAudioContext, dest: AudioNode, t: number, vol = 1) {
+  const vary = 0.96 + Math.random() * 0.08;
+  const noiseBurst = (dur: number, type: BiquadFilterType, freq: number, q: number, v: number) => {
+    const len = Math.floor(ac.sampleRate * dur);
+    const buf = ac.createBuffer(1, len, ac.sampleRate);
+    const d = buf.getChannelData(0);
+    for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 4;
+    const src = ac.createBufferSource();
+    const f = ac.createBiquadFilter();
+    const g = ac.createGain();
+    f.type = type;
+    f.frequency.value = freq * vary;
+    f.Q.value = q;
+    g.gain.value = v * vol;
+    src.buffer = buf;
+    src.connect(f).connect(g).connect(dest);
+    src.start(t);
+  };
+  const ring = (freq: number, decay: number, v: number, drop = 1) => {
+    const o = ac.createOscillator();
+    const g = ac.createGain();
+    o.type = 'sine';
+    o.frequency.setValueAtTime(freq * vary, t);
+    if (drop !== 1) o.frequency.exponentialRampToValueAtTime(freq * vary * drop, t + decay);
+    g.gain.setValueAtTime(0, t);
+    g.gain.linearRampToValueAtTime(v * vol, t + 0.0015);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + decay);
+    o.connect(g).connect(dest);
+    o.start(t);
+    o.stop(t + decay + 0.01);
+  };
+  noiseBurst(0.006, 'highpass', 2500, 0.7, 1.1); // 딱: 부딪히는 순간
+  ring(3150, 0.03, 0.22); // 돌의 높은 울림
+  ring(4650, 0.018, 0.1);
+  noiseBurst(0.08, 'bandpass', 950, 2.5, 0.55); // 나무판의 울림
+  ring(230, 0.09, 0.32, 0.8); // 판 몸통의 낮은 '통'
+}
+
 export type SoundName = 'place' | 'flip' | 'win' | 'error' | 'victory' | 'lose' | 'draw' | 'tick';
 
 export function playSound(name: SoundName) {
@@ -55,7 +100,7 @@ export function playSound(name: SoundName) {
       o.stop(now + start + dur);
     };
     if (name === 'tick') tone(1200, 0, 0.05, 'square', 0.06);
-    else if (name === 'place') tone(520, 0, 0.08, 'triangle', 0.35);
+    else if (name === 'place') stoneClack(ac, ac.destination, now, 0.55);
     else if (name === 'flip') {
       // 디스크가 뒤집혀 판에 '딱' 닿는 소리: 아주 짧은 잡음 + 높은 톡
       const len = Math.floor(ac.sampleRate * 0.03);

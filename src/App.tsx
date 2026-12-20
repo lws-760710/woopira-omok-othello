@@ -41,10 +41,13 @@ function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen)
   const resume = (g: SavedGame) => setScreen({ name: 'play', game: g.game, config: g.config, resume: g.moves });
 
   if (screen.name === 'play') {
+    // 결과 창의 '다른 게임 하러 가기': AI 대전이면 그 게임의 저장된 설정으로, 2인 대전이면 2인으로
+    const other: GameKind = screen.game === 'omok' ? 'reversi' : 'omok';
+    const onSwitch = () => play(other, screen.config.ai ? aiConfigFrom(other, loadSetup(other)) : {});
     return screen.game === 'omok' ? (
-      <OmokGame onBack={menu} config={screen.config} resume={screen.resume} />
+      <OmokGame onBack={menu} onSwitch={onSwitch} config={screen.config} resume={screen.resume} />
     ) : (
-      <ReversiGame onBack={menu} config={screen.config} resume={screen.resume} />
+      <ReversiGame onBack={menu} onSwitch={onSwitch} config={screen.config} resume={screen.resume} />
     );
   }
   if (screen.name === 'me') return <MyInfo onBack={menu} />;
