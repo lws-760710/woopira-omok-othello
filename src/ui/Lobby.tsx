@@ -56,7 +56,7 @@ export function Lobby(props: {
   const { zoom, baseW } = useFitZoom(lobbyRef);
 
   return (
-    <div className="lobby-screen">
+    <div className="lobby-screen" style={{ ['--bar-zoom' as string]: Math.min(Math.max(zoom, 1), BAR_MAX_ZOOM) }}>
       <header className="appbar">
         <div className="brand">
           <span className="brand-mark" aria-hidden="true">
@@ -300,6 +300,8 @@ const BASE_W_TALL = 860;
 const BASE_W_WIDE = 1280;
 const MAX_ZOOM = 1.9;
 const MIN_ZOOM_WIDE = 0.85;
+/** 상단 바(로고·소리 버튼)도 함께 키우되 너무 두껍지 않게 */
+const BAR_MAX_ZOOM = 1.5;
 function useFitZoom(ref: React.RefObject<HTMLElement | null>): { zoom: number; baseW: number } {
   const [zoom, setZoom] = useState(1);
   const [baseW, setBaseW] = useState(BASE_W);
@@ -340,6 +342,8 @@ function useFitZoom(ref: React.RefObject<HTMLElement | null>): { zoom: number; b
     // 글자 크기 변경·이어하기 카드 등으로 내용 높이가 바뀌면 다시 맞춘다
     const ro = new ResizeObserver(run);
     ro.observe(el);
+    const bar = el.parentElement?.querySelector('.appbar');
+    if (bar) ro.observe(bar); // 상단 바가 함께 커지면 남는 높이가 줄어든다
     return () => {
       cancelAnimationFrame(frame);
       ro.disconnect();
