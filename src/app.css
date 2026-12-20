@@ -552,3 +552,16 @@ html { background: #2b1a0c; }
   .side-col .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
   .side-col .controls .btn { white-space: nowrap; padding: 8px 6px; font-size: 0.95rem; }
 }
+
+/* ---- 두던 판 이어 두기 ---- */
+.resume-card {
+  display: flex; align-items: center; gap: 12px; flex-wrap: wrap;
+  background: #fff6e0; border: 3px solid #f0b429; border-radius: 18px; padding: 12px 14px;
+  box-shadow: 0 6px 18px rgba(74, 44, 20, 0.15);
+}
+.resume-icon { flex: none; width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center; background: #8a5a2b; color: #fff; font-size: 1.2rem; }
+.resume-body { flex: 1; min-width: 160px; }
+.resume-title { font-weight: 800; font-size: 1.1rem; color: #4a2c14; }
+.resume-sub { color: #7a6450; font-size: 0.9rem; margin-top: 2px; }
+.resume-actions { display: flex; gap: 8px; margin-left: auto; }
+.resume-actions .btn { padding: 10px 14px; white-space: nowrap; }

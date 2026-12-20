@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { AI_LEVEL_NAMES, withObjectParticle } from '../ai/random';
 import type { Point, Stone } from '../engine/common/types';
 import { opponent } from '../engine/common/types';
@@ -9,6 +9,7 @@ import type { ResultInfo } from '../ui/ResultOverlay';
 import { playSound } from '../ui/sound';
 import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
+import { clearSavedGame, replayReversi, saveGame } from './resume';
 import { useHintButton } from './useHintButton';
 import { useRecordResult } from './useRecordResult';
 import { useMoveTimer } from './useMoveTimer';
@@ -22,8 +23,8 @@ import { opponent as other } from '../engine/common/types';
 const realMoves = (s: ReversiState) => s.moves.filter((m) => m !== null).length;
 
 /** 리버시: AI 대전 또는 로컬 2인 대전 */
-export function ReversiGame({ onBack, config }: { onBack: () => void; config: MatchConfig }) {
-  const [state, setState] = useState(() => createReversi());
+export function ReversiGame({ onBack, config, resume }: { onBack: () => void; config: MatchConfig; resume?: Point[] }) {
+  const [state, setState] = useState(() => (resume ? replayReversi(resume) : createReversi()));
   const [showHints, setShowHints] = useState(true);
   const ai = config.ai;
   const [gameId, setGameId] = useState(0);
@@ -150,6 +151,11 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
   const players = { top: playerOf(other(myColor)), bottom: playerOf(myColor) };
   // 내가 한 수라도 두었고 아직 안 끝난 판
   const inProgress = playing && state.moves.length > (ai && ai.color === 'black' ? 1 : 0);
+  // 두는 중인 판은 수마다 기기에 저장 (앱이 꺼져도 로비에서 이어 두기)
+  useEffect(() => {
+    if (inProgress) saveGame({ game: 'reversi', config, moves: state.moves.filter((m): m is Point => m !== null) });
+    else clearSavedGame();
+  }, [state, inProgress, config]);
 
   return (
     <GameLayout
@@ -175,6 +181,7 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
       onAbandon={() => {
         // 정규 대국을 중간에 그만두면 패배로 기록 (급수 부풀리기 방지)
         if (ranked && ai && inProgress) recordAiGame('reversi', ai.level, 'lose');
+        clearSavedGame();
       }}
       onRestart={() => {
         setGameId((g) => g + 1);
