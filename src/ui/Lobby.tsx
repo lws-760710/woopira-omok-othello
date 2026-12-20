@@ -1,11 +1,14 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { aiConfigFrom, describeSetup, loadSetup, type GameKind } from '../game/setupStore';
 import type { MatchConfig } from '../game/types';
 import { hasProfile, loadNickname, saveNickname } from '../profile';
 import { MAX_STEP, pointsToNext, rankName } from '../stats/rank';
 import { loadStats, totals, type GameStats, type Stats } from '../stats/stats';
-import { CYCLE, checkIn, checkedToday, currentStreak, loadAttendance, stampsInCycle, type Attendance } from '../daily/attendance';
+import { CYCLE, REWARDS, checkIn, currentStreak, loadAttendance, stampsInCycle, type Attendance, type CheckInResult } from '../daily/attendance';
+import { FREE_HINTS_PER_DAY, addBonusHints, hintsLeft } from '../prefs';
 import { SoundButtons } from './SoundButtons';
+import { setMusicOn } from './music';
+import { setMuted } from './sound';
 
 const GAMES: { kind: GameKind; name: string; desc: string }[] = [
   { kind: 'omok', name: '오목', desc: '다섯 알을 먼저 이으면 승리' },
@@ -27,6 +30,20 @@ export function Lobby(props: {
   const stats = loadStats();
   const [welcome, setWelcome] = useState(!hasProfile());
   const [attend, setAttend] = useState(loadAttendance());
+  const [stampToast, setStampToast] = useState<CheckInResult | null>(null);
+  // 로비를 열면 오늘 출석 도장을 자동으로 찍고, 보상이 있으면 알려 준다
+  useEffect(() => {
+    const r = checkIn();
+    setAttend(r.a);
+    if (!r.fresh) return;
+    if (r.reward) addBonusHints(r.reward.hints);
+    setStampToast(r);
+  }, []);
+  useEffect(() => {
+    if (!stampToast) return;
+    const t = setTimeout(() => setStampToast(null), 4500);
+    return () => clearTimeout(t);
+  }, [stampToast]);
   const [, refresh] = useState(0);
 
   return (
@@ -42,7 +59,7 @@ export function Lobby(props: {
             <small>오목 &amp; 리버시</small>
           </span>
         </div>
-        <SoundButtons />
+        <SoundButtons key={String(welcome)} />
       </header>
 
       <main className="lobby">
@@ -57,23 +74,21 @@ export function Lobby(props: {
         <section className="today" aria-label="오늘의 할 일">
           <h3 className="section-title">오늘의 할 일</h3>
           <div className="today-grid">
-            <AttendanceTile a={attend} onCheck={() => setAttend(checkIn())} />
+            <AttendanceTile a={attend} />
+            <div className="today-tile">
+              <div className="tile-icon" aria-hidden="true">💡</div>
+              <div className="tile-body">
+                <div className="tile-title">힌트 {hintsLeft()}개</div>
+                <p>연습 대국에서 막힐 때 · 매일 {FREE_HINTS_PER_DAY}개 무료</p>
+              </div>
+            </div>
             <div className="today-tile soon">
               <div className="tile-icon" aria-hidden="true">🧩</div>
               <div className="tile-body">
                 <div className="tile-title">
-                  오늘의 묘수 <span className="soon-badge">곧 열려요</span>
+                  오늘의 묘수 · 랭킹 <span className="soon-badge">준비 중</span>
                 </div>
-                <p>매일 새 오목 문제 3개</p>
-              </div>
-            </div>
-            <div className="today-tile soon">
-              <div className="tile-icon" aria-hidden="true">🏆</div>
-              <div className="tile-body">
-                <div className="tile-title">
-                  전체 랭킹 <span className="soon-badge">곧 열려요</span>
-                </div>
-                <p>다른 사람들과 실력 겨루기</p>
+                <p>매일 새 오목 문제와 전체 순위</p>
               </div>
             </div>
           </div>
@@ -82,6 +97,17 @@ export function Lobby(props: {
         <footer className="maker">제작 · 우피라 · 버전 {__APP_VERSION__}</footer>
       </main>
 
+      {stampToast && (
+        <div className="stamp-toast" role="status" onClick={() => setStampToast(null)}>
+          <span className="stamp-toast-mark" aria-hidden="true">
+            출석
+          </span>
+          <div>
+            <b>출석 도장 쾅! {stampToast.a.streak}일 연속</b>
+            {stampToast.reward ? <small>🎁 보상: {stampToast.reward.label}</small> : stampToast.shielded ? <small>어제 쉬었지만 '쉬는 날' 보호로 이어졌어요</small> : <small>{nextRewardText(stampToast.a.streak)}</small>}
+          </div>
+        </div>
+      )}
       {welcome && (
         <Welcome
           onDone={(name) => {
@@ -192,26 +218,34 @@ function GameCard(props: {
   );
 }
 
-function AttendanceTile({ a, onCheck }: { a: Attendance; onCheck: () => void }) {
-  const done = checkedToday(a);
+/** 다음 출석 보상까지 남은 날 */
+function nextRewardText(streak: number): string {
+  const pos = stampsInCycle(streak);
+  const next = Object.keys(REWARDS)
+    .map(Number)
+    .find((d) => d > pos);
+  return next ? `${next - pos}일 더 오면 ${REWARDS[next].label}` : '내일부터 새 도장판이 시작돼요';
+}
+
+function AttendanceTile({ a }: { a: Attendance }) {
   const streak = currentStreak(a);
   const stamps = stampsInCycle(streak);
   return (
-    <div className={`today-tile attend ${done ? 'done' : ''}`}>
+    <div className="today-tile attend done">
       <div className="tile-icon" aria-hidden="true">📅</div>
       <div className="tile-body">
-        <div className="tile-title">출석 체크</div>
+        <div className="tile-title">
+          출석 {streak}일 연속 <span className="ok-badge">오늘 완료 ✓</span>
+        </div>
         <div className="stamps" aria-label={`도장 ${stamps}개 / ${CYCLE}개`}>
           {Array.from({ length: CYCLE }, (_, i) => (
-            <span key={i} className={i < stamps ? 'stamp on' : 'stamp'}>
-              {i < stamps ? '●' : i + 1}
+            <span key={i} className={`${i < stamps ? 'stamp on' : 'stamp'} ${REWARDS[i + 1] ? 'gift' : ''}`} title={REWARDS[i + 1]?.label}>
+              {i < stamps ? '●' : REWARDS[i + 1] ? '🎁' : i + 1}
             </span>
           ))}
         </div>
+        <p>{nextRewardText(streak)}</p>
       </div>
-      <button className="btn primary attend-btn" onClick={onCheck} disabled={done}>
-        {done ? '출석 완료 ✓' : '출석하기'}
-      </button>
     </div>
   );
 }
@@ -231,13 +265,21 @@ function MiniBoard({ kind }: { kind: GameKind }) {
 /** 처음 실행: 닉네임 정하기 */
 function Welcome({ onDone }: { onDone: (name: string) => void }) {
   const [name, setName] = useState('');
+  // 처음엔 배경음악 끔, 효과음 켬. 지하철 등에서 갑자기 소리 나지 않게 직접 고르게 한다
+  const [music, setMusic] = useState(false);
+  const [sfx, setSfx] = useState(true);
+  const finish = (n: string) => {
+    setMusicOn(music);
+    setMuted(!sfx);
+    onDone(n);
+  };
   return (
     <div className="result-backdrop" role="dialog" aria-modal="true" aria-label="닉네임 정하기">
       <form
         className="result-card welcome"
         onSubmit={(e) => {
           e.preventDefault();
-          onDone(name.trim());
+          finish(name.trim());
         }}
       >
         <div className="result-emoji">⚫⚪</div>
@@ -246,11 +288,20 @@ function Welcome({ onDone }: { onDone: (name: string) => void }) {
         </div>
         <div className="result-sub">게임에서 쓸 닉네임을 정해 주세요</div>
         <input className="welcome-input" value={name} maxLength={12} autoFocus placeholder="예: 오목고수" onChange={(e) => setName(e.target.value)} aria-label="닉네임" />
+        <div className="welcome-sound">
+          <span>소리</span>
+          <button type="button" className={`chip-toggle ${music ? 'on' : ''}`} aria-pressed={music} onClick={() => setMusic(!music)}>
+            🎵 배경음악 {music ? '켬' : '끔'}
+          </button>
+          <button type="button" className={`chip-toggle ${sfx ? 'on' : ''}`} aria-pressed={sfx} onClick={() => setSfx(!sfx)}>
+            {sfx ? '🔊' : '🔇'} 효과음 {sfx ? '켬' : '끔'}
+          </button>
+        </div>
         <div className="result-actions">
           <button className="btn big primary" type="submit">
             시작하기
           </button>
-          <button className="btn ghost" type="button" onClick={() => onDone('')}>
+          <button className="btn ghost" type="button" onClick={() => finish('')}>
             나중에 정할게요
           </button>
         </div>

@@ -9,6 +9,7 @@ import type { ResultInfo } from '../ui/ResultOverlay';
 import { playSound } from '../ui/sound';
 import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
+import { useHintButton } from './useHintButton';
 import { useRecordResult } from './useRecordResult';
 import { useMoveTimer } from './useMoveTimer';
 import { rankName } from '../stats/rank';
@@ -56,6 +57,9 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
     if (isLegalReversiMove(state, p)) apply(state, p);
   });
 
+  // 연습 대국·2인 대전에서 쓸 수 있는 힌트
+  const { hint, suggest } = useHintButton(playing && !aiTurn ? { game: 'reversi', state, level: 5 } : null, !ranked);
+
   const onPlay = (p: Point) => {
     if (aiTurn) return;
     if (!isLegalReversiMove(state, p)) {
@@ -102,7 +106,7 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
   const levelName = ai ? `AI ${AI_LEVEL_NAMES[ai.level]}` : '';
   const scoreText = `흑 ${black} : 백 ${white}`;
   const outcome = r.kind === 'playing' ? null : r.kind === 'draw' ? 'draw' : ai && r.winner === ai.color ? 'lose' : 'win';
-  const rankChange = useRecordResult('reversi', config, outcome, gameId);
+  const { change: rankChange, justFinishedPractice } = useRecordResult('reversi', config, outcome, gameId);
   const baseResult: ResultInfo | null =
     r.kind === 'win'
       ? ai
@@ -115,7 +119,9 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
         : null;
 
   const result: ResultInfo | null =
-    baseResult && rankChange
+    baseResult && justFinishedPractice
+      ? { ...baseResult, badge: '🎓 연습 3판 완료! 다음 판부터는 정규 대국으로 급수를 올려요' }
+      : baseResult && rankChange
       ? {
           ...baseResult,
           badge: rankChange.promoted
@@ -157,6 +163,8 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
       onBack={onBack}
       canUndo={!ranked && playing && humanCanUndo}
       onUndo={undo}
+      game="reversi"
+      hint={hint}
       ranked={ranked}
       inProgress={inProgress}
       onResign={() => {
@@ -183,6 +191,8 @@ export function ReversiGame({ onBack, config }: { onBack: () => void; config: Ma
           hints={hints}
           disabled={!playing || aiTurn}
           onPlay={onPlay}
+          ghostColor={playing && !aiTurn ? state.turn : undefined}
+          suggest={suggest}
         />
       }
       footer={

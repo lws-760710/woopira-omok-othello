@@ -1,5 +1,7 @@
 import { useEffect, useState, type ReactNode } from 'react';
 import { ScreenBar } from './ScreenBar';
+import { RulesDialog } from './RulesDialog';
+import { markRulesSeen, rulesSeen } from '../prefs';
 import type { Stone } from '../engine/common/types';
 import { ResultOverlay, type ResultInfo } from './ResultOverlay';
 
@@ -84,7 +86,12 @@ export function GameLayout(props: {
   onResign?: () => void;
   /** 확인 후 나가거나 새 판을 시작할 때, 정규 대국이면 패배를 바로 기록 */
   onAbandon?: () => void;
+  /** 규칙 카드 (처음 한 번 자동으로) */
+  game?: 'omok' | 'reversi';
+  /** 연습 대국 힌트 버튼 */
+  hint?: { left: number; busy: boolean; enabled: boolean; onHint: () => void };
 }) {
+  const [rulesOpen, setRulesOpen] = useState(() => !!props.game && !rulesSeen(props.game));
   const [infoOpen, setInfoOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
   const [name, ...rest] = props.title.split(' · ');
@@ -114,7 +121,7 @@ export function GameLayout(props: {
 
   return (
     <div className="game-screen">
-      <ScreenBar title={name} chip={rest.join(' · ') || undefined} onHome={() => ask('leave', props.onBack)} />
+      <ScreenBar title={name} chip={rest.join(' · ') || undefined} onHome={() => ask('leave', props.onBack)} onRules={props.game ? () => setRulesOpen(true) : undefined} />
       <div className="game">
         <div className="game-main">
           <div className="board-col">
@@ -148,6 +155,11 @@ export function GameLayout(props: {
                     ⟳ 새 게임
                   </button>
                 )}
+                {props.hint && (
+                  <button className="btn soft hint-btn" onClick={props.hint.onHint} disabled={!props.hint.enabled || props.hint.busy || props.hint.left <= 0} title="AI가 추천하는 자리를 보여 줘요">
+                    💡 {props.hint.busy ? '…' : `힌트 ${props.hint.left}`}
+                  </button>
+                )}
                 {props.info && (
                   <button className="btn soft info-toggle" onClick={() => setInfoOpen((o) => !o)} aria-expanded={infoOpen}>
                     {infoOpen ? '정보 닫기' : '📊 전적'}
@@ -163,6 +175,15 @@ export function GameLayout(props: {
         </div>
       </div>
       {props.result && <ResultOverlay key={props.resultKey} result={props.result} onRetry={props.onRestart} />}
+      {rulesOpen && props.game && (
+        <RulesDialog
+          game={props.game}
+          onClose={() => {
+            markRulesSeen(props.game!);
+            setRulesOpen(false);
+          }}
+        />
+      )}
       {confirm && <ConfirmDialog kind={confirm} ranked={!!props.ranked} onCancel={() => setConfirm(null)} onConfirm={doConfirm} />}
     </div>
   );
