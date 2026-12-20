@@ -88,7 +88,6 @@ export function OmokGame({ onBack, config, resume }: { onBack: () => void; confi
   };
 
   const r: OmokState['result'] = timeoutLoser ? { kind: 'win', winner: other(timeoutLoser), line: [] } : state.result;
-  const who = (c: 'black' | 'white') => (ai ? (c === ai.color ? `AI(${stoneName(c)})` : `나(${stoneName(c)})`) : stoneName(c));
   const status =
     r.kind === 'win' ? (
       <>
@@ -97,13 +96,10 @@ export function OmokGame({ onBack, config, resume }: { onBack: () => void; confi
       </>
     ) : r.kind === 'draw' ? (
       '무승부'
-    ) : (
-      <>
-        <StoneIcon color={state.turn} />
-        {who(state.turn)} 차례{thinking ? ' · 생각 중…' : ''}
-        {message ? ` · ${message}` : ''}
-      </>
-    );
+    ) : message ? (
+      // 차례는 이름표의 '차례' 표시로 충분하니, 여기서는 알림만
+      <>{message}</>
+    ) : null;
 
   const levelName = ai ? AI_CHARACTERS[ai.level].name : '';
   const outcome = r.kind === 'playing' ? null : r.kind === 'draw' ? 'draw' : ai && r.winner === ai.color ? 'lose' : 'win';
@@ -214,7 +210,7 @@ export function OmokGame({ onBack, config, resume }: { onBack: () => void; confi
       }
       footer={
         <>
-          <label className="hint">
+          <label className="hint confirm-toggle">
             <input
               type="checkbox"
               checked={confirmOn}

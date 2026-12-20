@@ -95,7 +95,7 @@ export function Lobby(props: {
               <div className="tile-icon" aria-hidden="true">💡</div>
               <div className="tile-body">
                 <div className="tile-title">힌트 {hintsLeft()}개</div>
-                <p>연습 대국에서 막힐 때 · 매일 {FREE_HINTS_PER_DAY}개 무료</p>
+                <p>연습 대국에서 💡 버튼으로 써요 · 매일 {FREE_HINTS_PER_DAY}개 무료</p>
               </div>
             </div>
             <button className="today-tile puzzle-tile" onClick={props.onPuzzle}>
@@ -104,7 +104,15 @@ export function Lobby(props: {
                 <div className="tile-title">
                   오늘의 묘수 <span className="puzzle-count">{solvedToday()}/3</span>
                 </div>
-                <p>{solvedToday() >= 3 ? '오늘 문제를 다 풀었어요! 내일 또 만나요' : `매일 새 오목 문제 3개 · 풀면 힌트 +${PUZZLE_REWARD_HINTS}`}</p>
+                <p>
+                  {solvedToday() >= 3 ? (
+                    '오늘 문제를 다 풀었어요! 내일 또 만나요'
+                  ) : (
+                    <>
+                      매일 새 오목 문제 3개 · <span className="nowrap">풀면 힌트 +{PUZZLE_REWARD_HINTS}</span>
+                    </>
+                  )}
+                </p>
               </div>
               <span className="tile-go" aria-hidden="true">›</span>
             </button>

@@ -177,20 +177,7 @@ button { font: inherit; }
 .mini-board .s.w { background: radial-gradient(circle at 35% 35%, #fff, #cfcfcf); }
 
 /* ---- 대국 화면: 플레이어 표시줄 + 넓은 화면 2단 ---- */
-.game { max-width: 1100px; }
-.game-main { display: flex; flex-direction: column; gap: 10px; }
-.board-col { display: flex; flex-direction: column; gap: 8px; align-items: center; }
-.board-col > * { width: 100%; }
-.side-col { display: flex; flex-direction: column; gap: 12px; }
-@media (min-width: 900px) {
-  .game-main { flex-direction: row; align-items: flex-start; gap: 20px; }
-  .board-col { flex: 1; }
-  .side-col { width: 280px; position: sticky; top: 12px; padding-top: 60px; }
-  .side-col .controls { flex-direction: column; }
-  .side-col .controls .btn { max-width: none; }
-}
 .player-bar {
-  max-width: 760px;
   display: flex;
   align-items: center;
   gap: 10px;
@@ -209,13 +196,7 @@ button { font: inherit; }
 .player-detail { font-size: 0.85rem; color: #7a6450; }
 .player-score { font-size: 1.5rem; font-weight: 800; min-width: 2ch; text-align: right; }
 .player-turn { font-size: 0.9rem; font-weight: 700; color: #b5470b; background: #ffe7a8; padding: 4px 10px; border-radius: 999px; }
-.side-players { display: none; }
 .vs { text-align: center; font-weight: 800; color: #a08b77; }
-@media (min-width: 900px) {
-  .board-col > .player-bar { display: none; }
-  .side-players { display: flex; flex-direction: column; gap: 6px; }
-  .side-col { padding-top: 0; width: 300px; }
-}
 .player-timer { white-space: nowrap; font-size: 0.95rem; font-weight: 700; color: #2b2118; font-variant-numeric: tabular-nums; }
 .player-timer.urgent { color: #e03131; animation: pulse 1s ease-in-out infinite; }
 @keyframes pulse { 50% { opacity: 0.45; } }
@@ -243,57 +224,6 @@ button { font: inherit; }
 .side-info { display: flex; flex-direction: column; gap: 8px; }
 .side-info .hint { font-size: 0.8rem; }
 .controls .btn { padding: 10px 14px; }
-@media (max-width: 899px) {
-  .game { padding: 4px 6px 16px; gap: 6px; }
-  .game-main { gap: 6px; }
-  .board-col { gap: 6px; }
-  /* 폰: 플레이어는 한 줄로 얇게 */
-  .player-bar { padding: 5px 10px; gap: 8px; border-radius: 12px; }
-  .player-stone { width: 26px; height: 26px; font-size: 0.85rem; }
-  .player-text { display: flex; align-items: baseline; gap: 8px; flex-wrap: nowrap; overflow: hidden; }
-  .player-name { font-size: 1rem; flex: none; max-width: 40%; }
-  .player-detail { font-size: 0.78rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .player-timer { font-size: 0.85rem; margin-left: auto; }
-  .player-turn { font-size: 0.78rem; padding: 3px 8px; }
-  .status { font-size: 1.05rem; min-height: 1.4em; }
-  .controls { gap: 8px; }
-  .controls .btn { max-width: none; font-size: 0.95rem; }
-  /* 전적·규칙은 버튼을 눌러야 펼침 */
-  .side-info { display: none; }
-  .side-info.open { display: flex; }
-}
-@media (min-width: 900px) {
-  .game { max-width: 1160px; }
-  .game-main { align-items: stretch; }
-  .board-col { flex: 1; }
-  /* 오른쪽 칸 높이 = 판 높이. 넘치면 안에서만 스크롤 */
-  .side-col { position: relative; width: 300px; padding-top: 0; flex: none; }
-  .side-inner { position: absolute; inset: 0; overflow-y: auto; gap: 8px; }
-  .info-toggle { display: none; }
-  .side-col .controls { flex-direction: row; }
-  .side-players { gap: 4px; }
-  .side-players .player-bar { padding: 6px 10px; }
-  .vs { font-size: 0.8rem; line-height: 1; }
-  .status { font-size: 1.1rem; }
-  .match-info { padding: 10px 12px; gap: 8px; }
-  .match-info section + section { padding-top: 8px; }
-}
-@media (min-width: 900px) {
-  .board-col { align-items: flex-end; }
-}
-/* 노트북처럼 화면이 낮으면 부가 설명을 줄여 판 높이 안에 맞춘다 */
-@media (min-width: 900px) and (max-height: 820px) {
-  .mi-desc, .side-info .hint { display: none; }
-  .side-players .player-bar { padding: 4px 10px; }
-  .side-players .player-stone { width: 28px; height: 28px; }
-  .status { min-height: 1.3em; font-size: 1rem; }
-  .controls .btn { padding: 8px 12px; }
-}
-@media (min-width: 900px) {
-  /* 판을 오른쪽 정보란 쪽으로 붙여서 한 덩어리로 보이게 */
-  .game { max-width: 1100px; }
-  .board-col .board-wrap { justify-content: flex-end !important; }
-}
 
 /* ---- 로비 v2: 앱 첫 화면 ---- */
 .lobby-screen { flex: 1; display: flex; flex-direction: column; }
@@ -437,7 +367,7 @@ html { background: #2b1a0c; }
       linear-gradient(#3a2412, #24160a);
   }
   .app-frame {
-    max-width: 1240px; margin: 0 auto; min-height: calc(100dvh - 36px);
+    max-width: 1680px; margin: 0 auto; min-height: calc(100dvh - 36px);
     border-radius: 22px; overflow: clip;
     box-shadow: 0 0 0 6px #6b4220, 0 0 0 8px #8a5a2b, 0 24px 60px rgba(0, 0, 0, 0.55);
   }
@@ -459,15 +389,10 @@ html { background: #2b1a0c; }
 .bar-title { flex: 1; min-width: 0; display: flex; align-items: center; justify-content: center; gap: 8px; }
 .bar-title b { font-size: 1.4rem; letter-spacing: 0.04em; white-space: nowrap; }
 .mode-chip { font-size: 0.85rem; font-weight: 700; color: #4a2c14; background: #e9c58a; border-radius: 999px; padding: 3px 10px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; min-width: 0; }
-.game-screen .game { width: 100%; max-width: 1100px; padding-top: 14px; }
 .btn.soft.danger { background: #fbe3de; color: #b42318; }
 .btn.soft.danger:hover:not(:disabled) { background: #f7d2ca; }
 .confirm-card { max-width: 380px; }
 .confirm-title { font-size: 1.45rem; font-weight: 800; margin-top: 4px; word-break: keep-all; }
-.side-col .status { background: #fffaf2; border-radius: 14px; padding: 8px 10px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06); }
-@media (max-width: 899px) {
-  .side-col .status { background: none; box-shadow: none; padding: 0; }
-}
 @media (max-width: 560px) {
   .game-bar { padding: 6px 8px; gap: 6px; }
   .home-btn { min-height: 44px; padding: 6px 12px 6px 10px; font-size: 1rem; }
@@ -476,7 +401,6 @@ html { background: #2b1a0c; }
   .mode-chip { font-size: 0.72rem; padding: 1px 8px; max-width: 100%; }
   .game-bar .icon-btn { min-width: 44px; min-height: 44px; padding: 2px 4px; }
   .game-bar .icon-btn small { display: none; }
-  .game-screen .game { padding-top: 6px; }
 }
 .screen { display: flex; flex-direction: column; }
 .app-frame .menu { min-height: 0; flex: 1; }
@@ -543,15 +467,7 @@ html { background: #2b1a0c; }
 .confirm-pill.bottom { bottom: 8px; }
 .confirm-pill .btn { padding: 8px 14px; border-radius: 999px; font-size: 0.95rem; }
 @media (prefers-reduced-motion: reduce) { .rs.flipped { animation: none; } }
-@media (max-width: 899px) {
-  .controls .btn { min-width: 0; padding: 10px 4px; white-space: nowrap; }
-}
 .hint-btn:not(:disabled) { background: #e6f4ea; color: #2b6a3a; }
-/* PC 오른쪽 칸: 버튼이 3~4개라 2칸 격자로, 글자는 한 줄로 */
-@media (min-width: 900px) {
-  .side-col .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-  .side-col .controls .btn { white-space: nowrap; padding: 8px 6px; font-size: 0.95rem; }
-}
 
 /* ---- 두던 판 이어 두기 ---- */
 .resume-card {
@@ -593,10 +509,6 @@ html { background: #2b1a0c; }
 .text-size-mark.normal { font-size: 19px; }
 .text-size-mark.large { font-size: 22px; }
 .text-size-mark.xlarge { font-size: 25px; }
-/* 폰: 초읽기가 보일 때는 급수 설명을 숨겨 한 줄에 맞춘다 (급수는 정보란에 있음) */
-@media (max-width: 899px) {
-  .player-text:has(.player-timer) .player-detail { display: none; }
-}
 /* 상단 바는 글자 크기 설정과 상관없이 같은 크기 (버튼이 넘치지 않게) */
 .appbar { font-size: 18px; }
 .brand-text b { font-size: 26px; white-space: nowrap; }
@@ -637,3 +549,92 @@ html { background: #2b1a0c; }
 /* 난이도 버튼: 얼굴 위, 이름 아래 */
 .setup .seg-item .lvl-face { display: block; font-size: 1.3rem; line-height: 1.2; }
 .setup .seg-item { white-space: nowrap; }
+
+/* =====================================================================
+   대국·묘수 화면 배치 (창 크기에 맞춰 판이 꽉 차게)
+   - 화면 높이를 대국 화면이 정확히 차지하고, 판 자리(board-wrap)가 남은 공간을 모두 받는다
+   - 판은 그 자리의 가로·세로 중 작은 쪽에 맞춰 그려진다 (BoardCanvas)
+   - layout-wide: 판 왼쪽 + 정보란 오른쪽 / layout-stack: 판 위, 버튼 아래, 정보는 아래에서 올라오는 창
+   ===================================================================== */
+.game-screen { height: 100dvh; min-height: 0; overflow: hidden; }
+@media (min-width: 900px) { .game-screen { height: calc(100dvh - 36px); } }
+.game-screen .game { flex: 1; min-height: 0; width: 100%; max-width: none; box-sizing: border-box; margin: 0; padding: 12px 16px 14px; display: flex; flex-direction: column; gap: 0; }
+.game-main { flex: 1; min-height: 0; display: flex; gap: 16px; width: 100%; margin: 0 auto; }
+.board-col { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
+.board-wrap { position: relative; display: flex; justify-content: center; align-items: center; flex: 1 1 0; min-height: 0; min-width: 0; width: 100%; }
+.side-col { display: flex; flex-direction: column; min-height: 0; }
+.side-inner { display: flex; flex-direction: column; gap: 8px; }
+.side-info { display: flex; flex-direction: column; gap: 8px; }
+.sheet-close { display: none; }
+.status:empty { display: none; }
+
+/* 넓은 화면: 판 + 오른쪽 정보란을 한 덩어리로 가운데에 */
+.layout-wide .game-main { flex-direction: row; align-items: stretch; justify-content: center; max-width: calc(100dvh - 120px + clamp(290px, 24vw, 380px) + 16px); }
+.layout-wide .board-col { flex: 1 1 auto; }
+.layout-wide .board-col > .player-bar { display: none; }
+.layout-wide .side-col { flex: 0 0 clamp(290px, 24vw, 380px); position: relative; }
+.layout-wide .side-inner { position: absolute; inset: 0; overflow-y: auto; padding-right: 2px; }
+.layout-wide .side-players { display: flex; flex-direction: column; gap: 4px; }
+.layout-wide .vs { font-size: 0.8rem; line-height: 1; }
+.layout-wide .info-toggle { display: none; }
+.layout-wide .status { background: #fffaf2; border-radius: 14px; padding: 8px 10px; box-shadow: 0 1px 4px rgba(0, 0, 0, 0.06); font-size: 1.05rem; min-height: 0; }
+.layout-wide .controls { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.layout-wide .controls .btn { max-width: none; white-space: nowrap; padding: 10px 6px; font-size: 0.95rem; }
+
+/* 세로로 긴 화면·폰: 판을 위에 최대한 크게 */
+.layout-stack .game-main { flex-direction: column; gap: 6px; max-width: 1100px; }
+.layout-stack .board-col { flex: 1 1 auto; }
+.layout-stack .side-players { display: none; }
+.layout-stack .side-col { flex: none; }
+.layout-stack .status { font-size: 1.05rem; min-height: 0; }
+.layout-stack .controls { gap: 8px; }
+.layout-stack .controls .btn { flex: 1; max-width: 220px; min-width: 0; white-space: nowrap; padding: 10px 4px; font-size: 0.95rem; }
+.layout-stack .player-bar { padding: 5px 10px; gap: 8px; border-radius: 12px; }
+.layout-stack .player-stone { width: 30px; height: 30px; }
+.layout-stack .player-text { display: flex; align-items: baseline; gap: 8px; flex-wrap: nowrap; overflow: hidden; }
+.layout-stack .player-name { font-size: 1rem; flex: none; max-width: 45%; }
+.layout-stack .player-detail { font-size: 0.8rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.layout-stack .player-timer { font-size: 0.88rem; margin-left: auto; }
+.layout-stack .player-turn { font-size: 0.78rem; padding: 3px 8px; }
+.layout-stack .player-text:has(.player-timer) .player-detail { display: none; }
+/* 전적·규칙은 아래에서 올라오는 창으로 (판 크기를 줄이지 않게) */
+.layout-stack .side-info { display: none; }
+.layout-stack .side-info.open {
+  display: flex; position: fixed; z-index: 40; left: 0; right: 0; bottom: 0; margin: 0 auto; max-width: 560px;
+  max-height: 75dvh; overflow-y: auto; box-sizing: border-box; padding: 14px 14px 20px;
+  background: #f6ecdb; border-radius: 22px 22px 0 0; box-shadow: 0 -10px 40px rgba(0, 0, 0, 0.35);
+  animation: sheet-up 0.25s ease-out;
+}
+.layout-stack .sheet-close { display: block; align-self: flex-end; padding: 6px 16px; }
+.sheet-backdrop { position: fixed; inset: 0; z-index: 39; background: rgba(30, 18, 8, 0.35); }
+@keyframes sheet-up { from { transform: translateY(40px); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .layout-stack .side-info.open { animation: none; } }
+/* 큰 세로 창(PC)에서는 글자·버튼을 조금 키운다 */
+@media (min-width: 900px) {
+  .layout-stack .player-bar { padding: 8px 14px; }
+  .layout-stack .player-name { font-size: 1.15rem; }
+  .layout-stack .player-stone { width: 36px; height: 36px; }
+  .layout-stack .controls .btn { padding: 12px 8px; font-size: 1.05rem; }
+}
+/* 마우스로 두는 PC에서는 착수 확인 체크가 필요 없다 */
+@media (pointer: fine) { .confirm-toggle { display: none; } }
+/* 묘수 화면: 대국 화면과 같은 배치 */
+.puzzle-screen .puzzle-tabs { display: flex; gap: 6px; width: 100%; }
+.puzzle-screen .puzzle-tabs .btn { flex: 1; white-space: nowrap; }
+.puzzle-reward { font-size: 0.85rem; color: #2f7d4f; font-weight: 700; margin-top: 2px; }
+.layout-wide.puzzle-screen .side-inner { gap: 10px; }
+.layout-wide.puzzle-screen .puzzle-tabs .btn { padding: 10px 4px; }
+.layout-wide.puzzle-screen .controls { grid-template-columns: 1fr; }
+.layout-stack.puzzle-screen .board-col { gap: 8px; }
+
+/* 로비: 큰 화면에서는 게임 카드가 남는 높이를 받아 화면을 채운다 (창 크기에 따라 늘었다 줄었다) */
+@media (min-width: 720px) and (min-height: 700px) {
+  .lobby-games { flex: 1 1 auto; align-items: stretch; }
+  .game-card .game-art { flex: 1 1 auto; height: auto; min-height: 120px; }
+  .game-card .game-art .mini-board { width: clamp(88px, 16dvh, 220px); height: clamp(88px, 16dvh, 220px); border-radius: clamp(12px, 2dvh, 28px); }
+  .game-card .btn.big { padding-block: clamp(12px, 2.2dvh, 26px); font-size: clamp(1.2rem, 2.6dvh, 1.7rem); }
+  .lobby .maker { margin-top: 0; }
+}
+@media (min-width: 1000px) { .today-grid { grid-template-columns: 1fr 1fr 1fr; } }
+.today-tile { min-height: 76px; }
+.nowrap { white-space: nowrap; }

@@ -3,6 +3,7 @@ import { ScreenBar } from './ScreenBar';
 import { RulesDialog } from './RulesDialog';
 import { markRulesSeen, rulesSeen } from '../prefs';
 import type { Stone } from '../engine/common/types';
+import { useLayoutMode } from './useLayoutMode';
 import { ResultOverlay, type ResultInfo } from './ResultOverlay';
 
 export const stoneName = (s: Stone) => (s === 'black' ? '흑' : '백');
@@ -107,6 +108,7 @@ export function GameLayout(props: {
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
   const [name, ...rest] = props.title.split(' · ');
   const rv = props.review;
+  const layout = useLayoutMode();
 
   // 대국 중에 브라우저 탭을 닫거나 새로고침하려 하면 한 번 묻는다
   useEffect(() => {
@@ -132,7 +134,7 @@ export function GameLayout(props: {
   };
 
   return (
-    <div className="game-screen">
+    <div className={`game-screen layout-${layout}`}>
       <ScreenBar title={name} chip={rest.join(' · ') || undefined} onHome={() => ask('leave', props.onBack)} onRules={props.game ? () => setRulesOpen(true) : undefined} />
       <div className="game">
         <div className="game-main">
@@ -187,7 +189,11 @@ export function GameLayout(props: {
                 )}
               </div>
               )}
+              {infoOpen && layout === 'stack' && <div className="sheet-backdrop" onClick={() => setInfoOpen(false)} />}
               <div className={`side-info ${infoOpen ? 'open' : ''}`}>
+                <button className="btn soft sheet-close" onClick={() => setInfoOpen(false)}>
+                  닫기
+                </button>
                 {props.info}
                 {props.footer}
               </div>

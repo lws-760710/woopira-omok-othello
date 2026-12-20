@@ -86,7 +86,7 @@ export function ReversiGame({ onBack, config, resume }: { onBack: () => void; co
   const score = (
     <span className="score">
       <StoneIcon color="black" />
-      {black} : {white}
+      {black} : {white}{' '}
       <StoneIcon color="white" />
     </span>
   );
@@ -98,13 +98,10 @@ export function ReversiGame({ onBack, config, resume }: { onBack: () => void; co
       </>
     ) : r.kind === 'draw' ? (
       <>무승부 {score}</>
-    ) : (
-      <>
-        <StoneIcon color={state.turn} />
-        {who(state.turn)} 차례{thinking ? ' · 생각 중…' : ''}
-        {passed ? ` (${who(opponent(state.turn))}은 둘 곳이 없어 넘어감)` : ''} {score}
-      </>
-    );
+    ) : passed ? (
+      // 차례·돌 수는 이름표에 있으니, 여기서는 넘어간 것만 알린다
+      <>{who(opponent(state.turn))}은 둘 곳이 없어 넘어갔어요</>
+    ) : null;
 
   const humanCanUndo = ai ? realMoves(state) > (ai.color === 'black' ? 1 : 0) && !aiTurn : state.moves.length > 0;
 

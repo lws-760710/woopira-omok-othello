@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useState, type ReactNode } from 'react';
+import { useLayoutMode } from '../ui/useLayoutMode';
 import { stoneName, StoneIcon } from '../ui/GameLayout';
 import { BoardCanvas } from '../ui/BoardCanvas';
 import { ScreenBar } from '../ui/ScreenBar';
@@ -35,46 +36,47 @@ export function PuzzleScreen({ onBack }: { onBack: () => void }) {
     };
   }, []);
 
+  const layout = useLayoutMode();
   const today = new Date();
   const chip = `${today.getMonth() + 1}월 ${today.getDate()}일`;
   return (
-    <div className="screen puzzle-screen">
+    <div className={`screen puzzle-screen game-screen layout-${layout}`}>
       <ScreenBar title="오늘의 묘수" chip={chip} onHome={onBack} />
       {!data ? (
         <main className="menu">
           <p className="puzzle-loading">오늘 문제를 만드는 중…</p>
         </main>
       ) : (
-        <main className="puzzle-main">
-          <div className="puzzle-tabs" role="tablist">
-            {([1, 2, 3] as const).map((l) => (
-              <button key={l} role="tab" aria-selected={l === level} className={`btn seg-item ${l === level ? 'on' : ''}`} onClick={() => setLevel(l)}>
-                {data.solved[l - 1] ? '✅ ' : ''}
-                {PUZZLE_NAMES[l]}
-              </button>
-            ))}
-          </div>
-          <PuzzleBoard
-            key={level}
-            puzzle={data.puzzles[level - 1]}
-            solvedBefore={data.solved[level - 1]}
-            onSolved={(rewardable) => {
-              // 정답을 보고 푼 문제도 푼 것으로 치지만, 힌트 보상은 스스로 푼 경우만
-              const first = markSolved(data.puzzles[level - 1].level);
-              const reward = first && rewardable;
-              if (reward) addBonusHints(PUZZLE_REWARD_HINTS);
-              setData({ ...data, solved: data.solved.map((v, i) => v || i === level - 1) });
-              return reward;
-            }}
-            onNext={level < 3 ? () => setLevel((level + 1) as PuzzleLevel) : undefined}
-          />
-        </main>
+        <PuzzleBoard
+          key={level}
+          tabs={
+            <div className="puzzle-tabs" role="tablist">
+              {([1, 2, 3] as const).map((l) => (
+                <button key={l} role="tab" aria-selected={l === level} className={`btn seg-item ${l === level ? 'on' : ''}`} onClick={() => setLevel(l)}>
+                  {data.solved[l - 1] ? '✅ ' : ''}
+                  {PUZZLE_NAMES[l]}
+                </button>
+              ))}
+            </div>
+          }
+          puzzle={data.puzzles[level - 1]}
+          solvedBefore={data.solved[level - 1]}
+          onSolved={(rewardable) => {
+            // 정답을 보고 푼 문제도 푼 것으로 치지만, 힌트 보상은 스스로 푼 경우만
+            const first = markSolved(data.puzzles[level - 1].level);
+            const reward = first && rewardable;
+            if (reward) addBonusHints(PUZZLE_REWARD_HINTS);
+            setData({ ...data, solved: data.solved.map((v, i) => v || i === level - 1) });
+            return reward;
+          }}
+          onNext={level < 3 ? () => setLevel((level + 1) as PuzzleLevel) : undefined}
+        />
       )}
     </div>
   );
 }
 
-function PuzzleBoard(props: { puzzle: OmokPuzzle; solvedBefore: boolean; onSolved: (rewardable: boolean) => boolean; onNext?: () => void }) {
+function PuzzleBoard(props: { tabs: ReactNode; puzzle: OmokPuzzle; solvedBefore: boolean; onSolved: (rewardable: boolean) => boolean; onNext?: () => void }) {
   const start = useMemo(() => puzzleState(props.puzzle), [props.puzzle]);
   const me = start.turn;
   const [state, setState] = useState<OmokState>(start);
@@ -141,52 +143,71 @@ function PuzzleBoard(props: { puzzle: OmokPuzzle; solvedBefore: boolean; onSolve
     }
   };
 
-  return (
-    <div className="puzzle-play">
+  const layout = useLayoutMode();
+  const head = (
+    <>
+      {props.tabs}
       <div className="puzzle-goal">
         <StoneIcon color={me} />
         <div>
           <b>{stoneName(me)} 차례</b> · {PUZZLE_NAMES[props.puzzle.level]}
           <div>{GOAL[props.puzzle.level]}</div>
+          <div className="puzzle-reward">
+            {props.solvedBefore ? '✅ 오늘 이미 푼 문제' : `스스로 풀면 💡 힌트 +${PUZZLE_REWARD_HINTS}`}
+          </div>
         </div>
       </div>
-      <BoardCanvas
-        size={state.size}
-        board={state.board}
-        mode="intersection"
-        lastMove={state.moves.length > start.moves.length ? state.moves.at(-1) : null}
-        forbidden={forbidden}
-        highlight={state.result.kind === 'win' ? state.result.line : undefined}
-        disabled={!myTurn}
-        onPlay={onPlay}
-        confirmMove={confirmMoveOn()}
-        ghostColor={myTurn ? me : undefined}
-        suggest={answer}
-      />
-      <div className="status" role="status">
-        {done ? (
-          <>🎉 정답! {done.reward ? `힌트 ${PUZZLE_REWARD_HINTS}개를 받았어요` : props.solvedBefore ? '(이미 푼 문제)' : ''}</>
-        ) : myTurn ? (
-          (message ?? (left < props.puzzle.level ? `좋아요! 남은 수 ${left}` : '이기는 자리를 찾아 두세요'))
-        ) : (
-          '상대가 막는 중…'
-        )}
+    </>
+  );
+  return (
+    <main className="game">
+      <div className="game-main">
+        <div className="board-col">
+          {layout === 'stack' && head}
+          <BoardCanvas
+            size={state.size}
+            board={state.board}
+            mode="intersection"
+            lastMove={state.moves.length > start.moves.length ? state.moves.at(-1) : null}
+            forbidden={forbidden}
+            highlight={state.result.kind === 'win' ? state.result.line : undefined}
+            disabled={!myTurn}
+            onPlay={onPlay}
+            confirmMove={confirmMoveOn()}
+            ghostColor={myTurn ? me : undefined}
+            suggest={answer}
+          />
+        </div>
+        <aside className="side-col">
+          <div className="side-inner">
+            {layout === 'wide' && head}
+            <div className="status" role="status">
+              {done ? (
+                <>🎉 정답! {done.reward ? `힌트 ${PUZZLE_REWARD_HINTS}개를 받았어요` : props.solvedBefore ? '(이미 푼 문제)' : ''}</>
+              ) : myTurn ? (
+                (message ?? (left < props.puzzle.level ? `좋아요! 남은 수 ${left}` : '이기는 자리를 찾아 두세요'))
+              ) : (
+                '상대가 막는 중…'
+              )}
+            </div>
+            <div className="controls">
+              <button className="btn soft" onClick={reset}>
+                ⟲ 처음부터
+              </button>
+              {!done && (
+                <button className="btn soft hint-btn" onClick={showAnswer} disabled={wrong < TRIES_BEFORE_ANSWER || !myTurn}>
+                  💡 {wrong < TRIES_BEFORE_ANSWER ? `정답 보기 · ${TRIES_BEFORE_ANSWER - wrong}번 더` : '정답 보기'}
+                </button>
+              )}
+              {done && props.onNext && (
+                <button className="btn primary" onClick={props.onNext}>
+                  다음 문제 →
+                </button>
+              )}
+            </div>
+          </div>
+        </aside>
       </div>
-      <div className="controls">
-        <button className="btn soft" onClick={reset}>
-          ⟲ 처음부터
-        </button>
-        {!done && (
-          <button className="btn soft hint-btn" onClick={showAnswer} disabled={wrong < TRIES_BEFORE_ANSWER || !myTurn}>
-            💡 {wrong < TRIES_BEFORE_ANSWER ? `정답 보기 (${TRIES_BEFORE_ANSWER - wrong}번 더 시도)` : '정답 보기'}
-          </button>
-        )}
-        {done && props.onNext && (
-          <button className="btn primary" onClick={props.onNext}>
-            다음 문제 →
-          </button>
-        )}
-      </div>
-    </div>
+    </main>
   );
 }

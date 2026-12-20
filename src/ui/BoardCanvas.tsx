@@ -100,8 +100,8 @@ export function BoardCanvas(props: BoardCanvasProps) {
     const wrap = wrapRef.current;
     if (!canvas || !wrap) return;
     const draw = () => {
-      // 가로 폭과 화면 높이(제목·버튼 자리 제외) 중 작은 쪽에 맞춰 최대한 크게
-      const css = Math.max(240, Math.min(wrap.clientWidth, 760, window.innerHeight - (window.innerWidth >= 900 ? 206 : 262)));
+      // 판 자리(board-wrap)의 가로·세로 중 작은 쪽에 꽉 맞춘다. 창 크기가 바뀌면 바로 따라 바뀜
+      const css = Math.floor(Math.max(200, Math.min(wrap.clientWidth, wrap.clientHeight || wrap.clientWidth)));
       const dpr = window.devicePixelRatio || 1;
       if (canvas.width !== Math.round(css * dpr)) {
         canvas.style.width = `${css}px`;
@@ -156,7 +156,7 @@ export function BoardCanvas(props: BoardCanvasProps) {
   };
 
   return (
-    <div ref={wrapRef} className="board-wrap" style={{ width: '100%', display: 'flex', justifyContent: 'center', position: 'relative' }}>
+    <div ref={wrapRef} className="board-wrap">
       <canvas
         ref={canvasRef}
         onPointerUp={handlePointer}
@@ -251,18 +251,26 @@ function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasPro
         : [];
   for (const [x, y] of dots) {
     ctx.beginPath();
-    ctx.arc(center(x), center(y), Math.max(2, step * 0.09), 0, Math.PI * 2);
+    // 리버시 판 점은 아주 작게 (둘 수 있는 곳 표시와 헷갈리지 않게)
+    ctx.arc(center(x), center(y), mode === 'square' ? Math.max(1.5, step * 0.035) : Math.max(2, step * 0.09), 0, Math.PI * 2);
     ctx.fill();
   }
 
   const r = step * (mode === 'intersection' ? 0.45 : 0.42);
 
   // 힌트 (둘 수 있는 곳)
+  // 지금 둘 사람 색의 옅은 돌 + 점선 테두리로, 판의 점과 확실히 다르게
+  const hintWhite = p.ghostColor === 'white';
   for (const h of p.hints ?? []) {
     ctx.beginPath();
-    ctx.arc(center(h.x), center(h.y), r * 0.28, 0, Math.PI * 2);
-    ctx.fillStyle = 'rgba(0,0,0,.25)';
+    ctx.arc(center(h.x), center(h.y), r * 0.62, 0, Math.PI * 2);
+    ctx.fillStyle = hintWhite ? 'rgba(255,255,255,.28)' : 'rgba(0,0,0,.22)';
     ctx.fill();
+    ctx.setLineDash([Math.max(2, step * 0.06), Math.max(2, step * 0.05)]);
+    ctx.lineWidth = Math.max(1.5, step * 0.035);
+    ctx.strokeStyle = hintWhite ? 'rgba(255,255,255,.85)' : 'rgba(20,20,20,.6)';
+    ctx.stroke();
+    ctx.setLineDash([]);
   }
 
   // 금수 표시 (빨간 X)
