@@ -25,12 +25,11 @@ MIT License 고지: Permission is hereby granted, free of charge, to any person 
 
 ## 결과 징글 (외부 음원, 2026-12-20 추가)
 
-승리(`public/sounds/win.mp3`)·패배(`public/sounds/lose.mp3`) 결과 창 소리는 아래 CC0 효과음을 섞어 만들었습니다.
+승리(`public/sounds/win.mp3`)·패배(`public/sounds/lose.mp3`) 결과 창 소리는 Kenney의 "Music Jingles"를 썼습니다.
 
-- 출처: SFX Kit by Wyzowl (https://github.com/wyzowl/sfx-kit), npm 패키지 `@fastmotion/sfx` 0.7.0으로 받음
-- 라이선스: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), 상업적 사용 가능, 표기 의무 없음
-- 이 모음은 녹음이 아니라 코드로 합성한 소리입니다(원작자 설명).
-- 승리: `celebration-popper` + `sting-playful-long`(0.12초 뒤) + `celebration-applause-small`(0.7초 뒤, 50%)
-- 패배: `notification-failure-minor`
-- 가공: ffmpeg로 섞은 뒤 음량 맞춤(loudnorm -16 LUFS), MP3 160k
+- 출처: Music Jingles by Kenney Vleugels (https://kenney.nl/assets/music-jingles)
+- 라이선스: CC0 1.0 (https://creativecommons.org/publicdomain/zero/1.0/), 상업적 사용 가능, 표기 의무 없음(표기 권장)
+- 승리: `jingles_SAX10` + `jingles_STEEL10` + `jingles_PIZZI10`을 겹쳐 합주로 만듦
+- 패배: `jingles_PIZZI11`
+- 가공: ffmpeg로 섞고 짧은 울림(aecho)을 더한 뒤 음량 맞춤(loudnorm -16 LUFS), MP3 160k
 - 파일을 못 불러오면 코드 합성음으로 대신합니다. 징글이 나오는 동안 배경음악은 잠깐 작아집니다.

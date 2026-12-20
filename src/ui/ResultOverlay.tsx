@@ -36,7 +36,7 @@ export function ResultOverlay({
   useEffect(() => {
     const t = setTimeout(() => {
       setVisible(true);
-      duckMusic(result.tone === 'win' ? 3.6 : 1.4);
+      duckMusic(result.tone === 'win' ? 2.2 : 1.8);
       playSound(result.tone === 'win' ? 'victory' : result.tone === 'lose' ? 'lose' : 'draw');
     }, 700);
     return () => clearTimeout(t);
