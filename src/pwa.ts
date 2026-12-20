@@ -25,6 +25,8 @@ export function setSafeToUpdate(isSafe: boolean) {
 
 export function setupPwa() {
   if (!('serviceWorker' in navigator)) return;
+  // 안드로이드·iOS 앱(Capacitor) 안에서는 파일이 앱에 들어 있어 서비스워커가 필요 없다. 업데이트는 스토어로.
+  if ((window as { Capacitor?: { isNativePlatform?: () => boolean } }).Capacitor?.isNativePlatform?.()) return;
   applyUpdate = registerSW({
     immediate: true,
     onNeedRefresh() {
