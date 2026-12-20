@@ -25,7 +25,8 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
-      - uses: android-actions/setup-android@v3
+      - name: Android SDK (runner에 기본 설치됨, 라이선스만 동의)
+        run: yes | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null || true
       - run: npm ci
       - run: npm run build
       - run: npx cap sync android
