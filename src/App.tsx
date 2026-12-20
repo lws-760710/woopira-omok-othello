@@ -1,4 +1,5 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { setSafeToUpdate } from './pwa';
 import { AI_LEVEL_NAMES, type AiLevel } from './ai/random';
 import type { Stone } from './engine/common/types';
 import { OmokGame } from './game/OmokGame';
@@ -7,6 +8,7 @@ import type { MatchConfig } from './game/types';
 import { aiConfigFrom, loadSetup, saveSetup, type GameKind } from './game/setupStore';
 import { Lobby } from './ui/Lobby';
 import { MyInfo } from './ui/MyInfo';
+import { ScreenBar } from './ui/ScreenBar';
 import './app.css';
 type Screen = { name: 'menu' } | { name: 'me' } | { name: 'setup'; game: GameKind } | { name: 'play'; game: GameKind; config: MatchConfig };
 
@@ -15,6 +17,18 @@ const LEVELS: AiLevel[] = [1, 2, 3, 4, 5];
 
 export default function App() {
   const [screen, setScreen] = useState<Screen>({ name: 'menu' });
+  // 대국 화면에서는 새 버전이 와도 새로고침하지 않는다 (로비로 나오면 적용)
+  useEffect(() => setSafeToUpdate(screen.name !== 'play'), [screen.name]);
+  return (
+    <div className="app-shell">
+      <div className="app-frame">
+        <Screens screen={screen} setScreen={setScreen} />
+      </div>
+    </div>
+  );
+}
+
+function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) => void }) {
   const menu = () => setScreen({ name: 'menu' });
   const play = (game: GameKind, config: MatchConfig) => setScreen({ name: 'play', game, config });
 
@@ -44,72 +58,68 @@ function Setup({ game, onBack, onStart }: { game: GameKind; onBack: () => void; 
   };
 
   return (
-    <main className="menu setup">
-      <header className="game-header" style={{ width: '100%', maxWidth: 420 }}>
-        <button className="btn ghost" onClick={onBack}>
-          ← 로비
-        </button>
-        <h2>{GAME_NAMES[game]}</h2>
-        <span style={{ width: 72 }} />
-      </header>
+    <div className="screen">
+      <ScreenBar title={GAME_NAMES[game]} chip="대국 설정" onHome={onBack} />
+      <main className="menu setup">
 
-      {game === 'omok' && (
+        {game === 'omok' && (
+          <section className="panel">
+            <div className="label">판 크기</div>
+            <div className="seg">
+              {([19, 15] as const).map((n) => (
+                <button key={n} className={`btn seg-item ${n === boardSize ? 'on' : ''}`} onClick={() => setBoardSize(n)} aria-pressed={n === boardSize}>
+                  {n === 19 ? '19줄 (바둑판)' : '15줄 (렌주 규격)'}
+                </button>
+              ))}
+            </div>
+          </section>
+        )}
+
         <section className="panel">
-          <div className="label">판 크기</div>
+          <h3>AI와 대전</h3>
+          <div className="label">대국 방식</div>
           <div className="seg">
-            {([19, 15] as const).map((n) => (
-              <button key={n} className={`btn seg-item ${n === boardSize ? 'on' : ''}`} onClick={() => setBoardSize(n)} aria-pressed={n === boardSize}>
-                {n === 19 ? '19줄 (바둑판)' : '15줄 (렌주 규격)'}
+            {[true, false].map((r) => (
+              <button key={String(r)} className={`btn seg-item ${r === ranked ? 'on' : ''}`} onClick={() => setRanked(r)} aria-pressed={r === ranked}>
+                {r ? '정규 대국' : '연습 대국'}
               </button>
             ))}
           </div>
+          <div className="hint" style={{ textAlign: 'left' }}>
+            {ranked ? '한 수 30초 · 초읽기 3회 · 무르기 없음 · 급수와 전적에 반영' : '시간 제한 없음 · 무르기 가능 · 기록하지 않음'}
+          </div>
+          <div className="label">난이도</div>
+          <div className="seg">
+            {LEVELS.map((l) => (
+              <button key={l} className={`btn seg-item ${l === level ? 'on' : ''}`} onClick={() => setLevel(l)} aria-pressed={l === level}>
+                {AI_LEVEL_NAMES[l]}
+              </button>
+            ))}
+          </div>
+          <div className="label">내 돌</div>
+          <div className="seg">
+            {(['black', 'white'] as Stone[]).map((c) => (
+              <button key={c} className={`btn seg-item ${c === color ? 'on' : ''}`} onClick={() => setColor(c)} aria-pressed={c === color}>
+                {c === 'black' ? '흑 (먼저 둠)' : '백 (나중에 둠)'}
+              </button>
+            ))}
+          </div>
+          <button className="btn big primary" onClick={startAi}>
+            AI 대전 시작
+          </button>
         </section>
-      )}
 
-      <section className="panel">
-        <h3>AI와 대전</h3>
-        <div className="label">대국 방식</div>
-        <div className="seg">
-          {[true, false].map((r) => (
-            <button key={String(r)} className={`btn seg-item ${r === ranked ? 'on' : ''}`} onClick={() => setRanked(r)} aria-pressed={r === ranked}>
-              {r ? '정규 대국' : '연습 대국'}
-            </button>
-          ))}
-        </div>
-        <div className="hint" style={{ textAlign: 'left' }}>
-          {ranked ? '한 수 30초 · 초읽기 3회 · 무르기 없음 · 급수와 전적에 반영' : '시간 제한 없음 · 무르기 가능 · 기록하지 않음'}
-        </div>
-        <div className="label">난이도</div>
-        <div className="seg">
-          {LEVELS.map((l) => (
-            <button key={l} className={`btn seg-item ${l === level ? 'on' : ''}`} onClick={() => setLevel(l)} aria-pressed={l === level}>
-              {AI_LEVEL_NAMES[l]}
-            </button>
-          ))}
-        </div>
-        <div className="label">내 돌</div>
-        <div className="seg">
-          {(['black', 'white'] as Stone[]).map((c) => (
-            <button key={c} className={`btn seg-item ${c === color ? 'on' : ''}`} onClick={() => setColor(c)} aria-pressed={c === color}>
-              {c === 'black' ? '흑 (먼저 둠)' : '백 (나중에 둠)'}
-            </button>
-          ))}
-        </div>
-        <button className="btn big primary" onClick={startAi}>
-          AI 대전 시작
+        <button
+          className="btn big"
+          onClick={() => {
+            remember();
+            onStart(size);
+          }}
+        >
+          2인 대전
+          <small>한 기기에서 번갈아 두기</small>
         </button>
-      </section>
-
-      <button
-        className="btn big"
-        onClick={() => {
-          remember();
-          onStart(size);
-        }}
-      >
-        2인 대전
-        <small>한 기기에서 번갈아 두기</small>
-      </button>
-    </main>
+      </main>
+    </div>
   );
 }

@@ -5,8 +5,7 @@ import { hasProfile, loadNickname, saveNickname } from '../profile';
 import { MAX_STEP, pointsToNext, rankName } from '../stats/rank';
 import { loadStats, totals, type GameStats, type Stats } from '../stats/stats';
 import { CYCLE, checkIn, checkedToday, currentStreak, loadAttendance, stampsInCycle, type Attendance } from '../daily/attendance';
-import { isMusicOn, setMusicOn } from './music';
-import { isMuted, setMuted } from './sound';
+import { SoundButtons } from './SoundButtons';
 
 const GAMES: { kind: GameKind; name: string; desc: string }[] = [
   { kind: 'omok', name: '오목', desc: '다섯 알을 먼저 이으면 승리' },
@@ -26,8 +25,6 @@ export function Lobby(props: {
   onMyInfo: () => void;
 }) {
   const stats = loadStats();
-  const [muted, setMutedState] = useState(isMuted());
-  const [music, setMusicState] = useState(isMusicOn());
   const [welcome, setWelcome] = useState(!hasProfile());
   const [attend, setAttend] = useState(loadAttendance());
   const [, refresh] = useState(0);
@@ -45,32 +42,7 @@ export function Lobby(props: {
             <small>오목 &amp; 리버시</small>
           </span>
         </div>
-        <div className="appbar-actions">
-          <button
-            className={`icon-btn ${music ? 'on' : ''}`}
-            onClick={() => {
-              setMusicOn(!music);
-              setMusicState(!music);
-            }}
-            aria-pressed={music}
-            aria-label={music ? '배경음악 끄기' : '배경음악 켜기'}
-          >
-            <span aria-hidden="true">🎵</span>
-            <small>{music ? '음악 켬' : '음악 끔'}</small>
-          </button>
-          <button
-            className={`icon-btn ${!muted ? 'on' : ''}`}
-            onClick={() => {
-              setMuted(!muted);
-              setMutedState(!muted);
-            }}
-            aria-pressed={!muted}
-            aria-label={muted ? '효과음 켜기' : '효과음 끄기'}
-          >
-            <span aria-hidden="true">{muted ? '🔇' : '🔊'}</span>
-            <small>{muted ? '효과음 끔' : '효과음 켬'}</small>
-          </button>
-        </div>
+        <SoundButtons />
       </header>
 
       <main className="lobby">

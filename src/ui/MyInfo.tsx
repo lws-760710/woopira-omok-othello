@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { AI_LEVEL_NAMES, type AiLevel } from '../ai/random';
 import { LEVEL_CAP, MAX_STEP, pointsToNext, rankName } from '../stats/rank';
+import { ScreenBar } from './ScreenBar';
 import { loadStats, resetStats, totals, type GameStats } from '../stats/stats';
 
 const LEVELS: AiLevel[] = [1, 2, 3, 4, 5];
@@ -11,31 +12,26 @@ export function MyInfo({ onBack }: { onBack: () => void }) {
   const [confirmReset, setConfirmReset] = useState(false);
 
   return (
-    <main className="menu setup">
-      <header className="game-header" style={{ width: '100%', maxWidth: 420 }}>
-        <button className="btn ghost" onClick={onBack}>
-          ← 로비
+    <div className="screen">
+      <ScreenBar title="내 전적" onHome={onBack} />
+      <main className="menu setup">
+        <GameCard title="오목" g={stats.omok} />
+        <GameCard title="리버시" g={stats.reversi} />
+
+        <p className="hint">전적은 이 기기에만 저장돼요. AI를 이기면 급이 오르고, 져도 급은 내려가지 않아요.</p>
+        <button
+          className="btn ghost"
+          onClick={() => {
+            if (!confirmReset) return setConfirmReset(true);
+            resetStats();
+            setStats(loadStats());
+            setConfirmReset(false);
+          }}
+        >
+          {confirmReset ? '정말 지울까요? 한 번 더 누르면 초기화' : '전적 초기화'}
         </button>
-        <h2>내 정보</h2>
-        <span style={{ width: 72 }} />
-      </header>
-
-      <GameCard title="오목" g={stats.omok} />
-      <GameCard title="리버시" g={stats.reversi} />
-
-      <p className="hint">전적은 이 기기에만 저장돼요. AI를 이기면 급이 오르고, 져도 급은 내려가지 않아요.</p>
-      <button
-        className="btn ghost"
-        onClick={() => {
-          if (!confirmReset) return setConfirmReset(true);
-          resetStats();
-          setStats(loadStats());
-          setConfirmReset(false);
-        }}
-      >
-        {confirmReset ? '정말 지울까요? 한 번 더 누르면 초기화' : '전적 초기화'}
-      </button>
-    </main>
+      </main>
+    </div>
   );
 }
 

@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react';
-import type { Cell, Point } from '../engine/common/types';
+import type { Cell, Point, Stone } from '../engine/common/types';
 
 export interface BoardCanvasProps {
   size: number;
@@ -25,10 +25,64 @@ const COLORS = {
   feltLine: '#1d5434',
 };
 
+/** 돌 움직임: 새로 놓인 돌은 살짝 내려앉고, 리버시에서 색이 바뀐 돌은 뒤집힌다 */
+interface BoardAnim {
+  start: number;
+  /** 새로 놓인 칸 */
+  placed: Set<number>;
+  /** 뒤집히는 칸 → 시작 지연(ms). 놓은 돌에서 가까운 것부터 차례로 */
+  flips: Map<number, number>;
+  /** 뒤집히기 전 색 */
+  from: Map<number, Cell>;
+}
+
+export const DROP_MS = 220;
+export const FLIP_MS = 420;
+export const FLIP_STAGGER_MS = 60;
+
+const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+
+/** 이전 판과 새 판을 비교해 움직임을 만든다. 돌이 사라졌으면(무르기·새 게임) 움직임 없이 바로 그린다 */
+export function diffBoards(size: number, prev: readonly Cell[] | null, next: readonly Cell[]): Omit<BoardAnim, 'start'> | null {
+  if (!prev || prev.length !== next.length) return null;
+  const placed = new Set<number>();
+  const flipped: number[] = [];
+  const from = new Map<number, Cell>();
+  for (let i = 0; i < next.length; i++) {
+    if (prev[i] === next[i]) continue;
+    if (!next[i]) return null; // 무르기
+    if (!prev[i]) placed.add(i);
+    else {
+      flipped.push(i);
+      from.set(i, prev[i]);
+    }
+  }
+  if (!placed.size && !flipped.length) return null;
+  const origin = [...placed][0];
+  const ox = origin === undefined ? 0 : origin % size;
+  const oy = origin === undefined ? 0 : Math.floor(origin / size);
+  const flips = new Map<number, number>();
+  for (const i of flipped) {
+    const d = Math.max(Math.abs((i % size) - ox), Math.abs(Math.floor(i / size) - oy));
+    flips.set(i, 80 + (d - 1) * FLIP_STAGGER_MS);
+  }
+  return { placed, flips, from };
+}
+
 /** 화면 크기에 맞춰 그리는 Canvas 보드. 클릭/터치를 칸 좌표로 바꿔 onPlay를 부른다. */
 export function BoardCanvas(props: BoardCanvasProps) {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const wrapRef = useRef<HTMLDivElement>(null);
+  const prevBoard = useRef<readonly Cell[] | null>(null);
+  const anim = useRef<BoardAnim | null>(null);
+  const raf = useRef(0);
+
+  // 판이 바뀌었을 때만 움직임을 새로 시작한다 (초읽기로 다시 그려질 때는 이어서)
+  if (prevBoard.current !== props.board) {
+    const d = reduceMotion() ? null : diffBoards(props.size, prevBoard.current, props.board);
+    anim.current = d ? { ...d, start: performance.now() } : null;
+    prevBoard.current = props.board;
+  }
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -36,20 +90,30 @@ export function BoardCanvas(props: BoardCanvasProps) {
     if (!canvas || !wrap) return;
     const draw = () => {
       // 가로 폭과 화면 높이(제목·버튼 자리 제외) 중 작은 쪽에 맞춰 최대한 크게
-      const css = Math.max(240, Math.min(wrap.clientWidth, 760, window.innerHeight - (window.innerWidth >= 900 ? 200 : 250)));
+      const css = Math.max(240, Math.min(wrap.clientWidth, 760, window.innerHeight - (window.innerWidth >= 900 ? 206 : 262)));
       const dpr = window.devicePixelRatio || 1;
-      canvas.style.width = `${css}px`;
-      canvas.style.height = `${css}px`;
-      canvas.width = Math.round(css * dpr);
-      canvas.height = Math.round(css * dpr);
+      if (canvas.width !== Math.round(css * dpr)) {
+        canvas.style.width = `${css}px`;
+        canvas.style.height = `${css}px`;
+        canvas.width = Math.round(css * dpr);
+        canvas.height = Math.round(css * dpr);
+      }
       const ctx = canvas.getContext('2d')!;
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      drawBoard(ctx, css, props);
+      const a = anim.current;
+      const elapsed = a ? performance.now() - a.start : 0;
+      drawBoard(ctx, css, props, a, elapsed);
+      const longest = a ? Math.max(DROP_MS, ...[...a.flips.values()].map((d) => d + FLIP_MS)) : 0;
+      if (a && elapsed < longest) raf.current = requestAnimationFrame(draw);
+      else anim.current = null;
     };
     draw();
-    const ro = new ResizeObserver(draw);
+    const ro = new ResizeObserver(() => draw());
     ro.observe(wrap);
-    return () => ro.disconnect();
+    return () => {
+      ro.disconnect();
+      cancelAnimationFrame(raf.current);
+    };
   });
 
   const handlePointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
@@ -88,7 +152,7 @@ function toCell(size: number, mode: 'intersection' | 'square', css: number, px: 
   return x >= 0 && y >= 0 && x < size && y < size ? { x, y } : null;
 }
 
-function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasProps) {
+function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasProps, anim: BoardAnim | null, elapsed: number) {
   const { size, mode, board } = p;
   const { pad, step, center } = layout(size, mode, css);
 
@@ -167,30 +231,32 @@ function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasPro
     ctx.stroke();
   }
 
-  // 돌 (약간의 입체감: 방사형 그라데이션 + 그림자)
+  // 돌
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const c = board[y * size + x];
+      const i = y * size + x;
+      const c = board[i];
       if (!c) continue;
       const cx = center(x);
       const cy = center(y);
-      ctx.save();
-      ctx.shadowColor = 'rgba(0,0,0,.35)';
-      ctx.shadowBlur = r * 0.3;
-      ctx.shadowOffsetY = r * 0.12;
-      const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r);
-      if (c === 'black') {
-        g.addColorStop(0, '#666');
-        g.addColorStop(1, '#111');
+      if (mode === 'square') {
+        // 리버시: 흑백 양면 디스크. 뒤집히는 중이면 가로로 좁아졌다가 반대 면으로 펴진다
+        const delay = anim?.flips.get(i);
+        if (delay !== undefined) {
+          const t = Math.min(1, Math.max(0, (elapsed - delay) / FLIP_MS));
+          const e = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2; // ease-in-out
+          const angle = e * Math.PI;
+          const face = angle < Math.PI / 2 ? (anim!.from.get(i) as Stone) : c;
+          const lift = Math.sin(angle) * r * 0.35; // 뒤집힐 때 살짝 들림
+          drawDisc(ctx, cx, cy - lift, r, face, Math.abs(Math.cos(angle)), lift);
+        } else {
+          const drop = anim?.placed.has(i) ? dropScale(elapsed) : 1;
+          drawDisc(ctx, cx, cy, r * drop, c, 1, 0);
+        }
       } else {
-        g.addColorStop(0, '#fff');
-        g.addColorStop(1, '#cfcfcf');
+        const drop = anim?.placed.has(i) ? dropScale(elapsed) : 1;
+        drawStone(ctx, cx, cy, r * drop, c, drop > 1);
       }
-      ctx.fillStyle = g;
-      ctx.beginPath();
-      ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.restore();
     }
   }
 
@@ -213,4 +279,82 @@ function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasPro
     ctx.arc(center(p.lastMove.x), center(p.lastMove.y), r * 0.22, 0, Math.PI * 2);
     ctx.fill();
   }
+}
+
+/** 새로 놓인 돌: 조금 크게 나타났다가 판에 내려앉는다 */
+function dropScale(elapsed: number): number {
+  const t = Math.min(1, elapsed / DROP_MS);
+  return 1 + 0.25 * (1 - t) * (1 - t);
+}
+
+/** 오목 돌 (방사형 그라데이션 + 그림자). 내려앉는 중이면 그림자가 더 멀리 */
+function drawStone(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, c: Stone, lifted: boolean) {
+  ctx.save();
+  ctx.shadowColor = 'rgba(0,0,0,.35)';
+  ctx.shadowBlur = r * (lifted ? 0.6 : 0.3);
+  ctx.shadowOffsetY = r * (lifted ? 0.3 : 0.12);
+  const g = ctx.createRadialGradient(cx - r * 0.35, cy - r * 0.35, r * 0.1, cx, cy, r);
+  if (c === 'black') {
+    g.addColorStop(0, '#666');
+    g.addColorStop(1, '#111');
+  } else {
+    g.addColorStop(0, '#fff');
+    g.addColorStop(1, '#cfcfcf');
+  }
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.arc(cx, cy, r, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
+}
+
+/**
+ * 리버시 디스크: 한쪽은 흑, 반대쪽은 백인 납작한 원판.
+ * 아래로 반대 면 색의 두께가 살짝 보여 양면 돌이라는 게 드러난다.
+ * sx는 가로 비율(1이면 정면, 0이면 옆면): 뒤집힐 때 0까지 좁아졌다가 다시 1로.
+ */
+function drawDisc(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number, face: Stone, sx: number, lift: number) {
+  const back: Stone = face === 'black' ? 'white' : 'black';
+  const thick = r * 0.16;
+  const w = Math.max(r * 0.06, r * sx);
+  ctx.save();
+  // 판 위 그림자
+  ctx.fillStyle = `rgba(0,0,0,${0.28 - Math.min(0.15, lift / r / 3)})`;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + lift + thick * 1.1, w * 1.02, r * 0.98, 0, 0, Math.PI * 2);
+  ctx.fill();
+  // 아래쪽 면(두께) — 반대 색
+  ctx.fillStyle = back === 'black' ? '#1b1b1b' : '#e9e9e9';
+  ctx.beginPath();
+  ctx.ellipse(cx, cy + thick, w, r, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = 'rgba(0,0,0,.35)';
+  ctx.lineWidth = 1;
+  ctx.stroke();
+  // 윗면
+  const g = ctx.createLinearGradient(cx - w, cy - r, cx + w, cy + r);
+  if (face === 'black') {
+    g.addColorStop(0, '#4a4a4a');
+    g.addColorStop(0.45, '#202020');
+    g.addColorStop(1, '#0b0b0b');
+  } else {
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.5, '#f1f1f1');
+    g.addColorStop(1, '#cdcdcd');
+  }
+  ctx.fillStyle = g;
+  ctx.beginPath();
+  ctx.ellipse(cx, cy, w, r, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.strokeStyle = face === 'black' ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.18)';
+  ctx.stroke();
+  // 가운데 살짝 오목한 테 (실제 디스크 느낌)
+  if (sx > 0.35) {
+    ctx.strokeStyle = face === 'black' ? 'rgba(255,255,255,.08)' : 'rgba(0,0,0,.07)';
+    ctx.lineWidth = Math.max(1, r * 0.06);
+    ctx.beginPath();
+    ctx.ellipse(cx, cy, w * 0.72, r * 0.72, 0, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+  ctx.restore();
 }

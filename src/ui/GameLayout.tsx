@@ -1,4 +1,5 @@
-import { useState, type ReactNode } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
+import { ScreenBar } from './ScreenBar';
 import type { Stone } from '../engine/common/types';
 import { ResultOverlay, type ResultInfo } from './ResultOverlay';
 
@@ -55,6 +56,8 @@ function PlayerBar({ p, thinking }: { p: PlayerInfo; thinking?: boolean }) {
   );
 }
 
+type ConfirmKind = 'leave' | 'restart' | 'resign';
+
 export function GameLayout(props: {
   title: string;
   status: ReactNode;
@@ -73,57 +76,122 @@ export function GameLayout(props: {
   thinking?: boolean;
   /** 오른쪽 정보란 (상대·내 전적 등) */
   info?: ReactNode;
+  /** 수를 두기 시작했고 아직 안 끝남: 나가기·새 게임 전에 확인 */
+  inProgress?: boolean;
+  /** 정규 대국: 중간에 그만두면 패배로 기록 */
+  ranked?: boolean;
+  /** 기권 (결과 창이 뜨고 기록됨) */
+  onResign?: () => void;
+  /** 확인 후 나가거나 새 판을 시작할 때, 정규 대국이면 패배를 바로 기록 */
+  onAbandon?: () => void;
 }) {
   const [infoOpen, setInfoOpen] = useState(false);
+  const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
+  const [name, ...rest] = props.title.split(' · ');
+
+  // 대국 중에 브라우저 탭을 닫거나 새로고침하려 하면 한 번 묻는다
+  useEffect(() => {
+    if (!props.inProgress) return;
+    const warn = (e: BeforeUnloadEvent) => {
+      e.preventDefault();
+      e.returnValue = '';
+    };
+    window.addEventListener('beforeunload', warn);
+    return () => window.removeEventListener('beforeunload', warn);
+  }, [props.inProgress]);
+
+  const ask = (kind: ConfirmKind, run: () => void) => (props.inProgress ? setConfirm(kind) : run());
+  const doConfirm = () => {
+    const kind = confirm;
+    setConfirm(null);
+    if (kind === 'resign') props.onResign?.();
+    else {
+      props.onAbandon?.();
+      if (kind === 'leave') props.onBack();
+      else props.onRestart();
+    }
+  };
+
   return (
-    <div className="game">
-      <header className="game-header">
-        <button className="btn ghost" onClick={props.onBack} aria-label="로비로">
-          ← 로비
-        </button>
-        <h2>{props.title}</h2>
-        <span style={{ width: 72 }} />
-      </header>
-      <div className="game-main">
-        <div className="board-col">
-          {props.players && <PlayerBar p={props.players.top} thinking={props.thinking} />}
-          {props.board}
-          {props.players && <PlayerBar p={props.players.bottom} thinking={props.thinking} />}
-        </div>
-        {/* 넓은 화면: 판 오른쪽, 판 높이에 맞춘 정보란 / 폰: 판 아래 한 줄 + 접는 정보 */}
-        <aside className="side-col">
-          <div className="side-inner">
-            {props.players && (
-              <div className="side-players">
-                <PlayerBar p={props.players.top} thinking={props.thinking} />
-                <div className="vs">VS</div>
-                <PlayerBar p={props.players.bottom} thinking={props.thinking} />
-              </div>
-            )}
-            <div className="status" role="status">
-              {props.status}
-            </div>
-            <div className="controls">
-              <button className="btn" onClick={props.onUndo} disabled={!props.canUndo}>
-                무르기
-              </button>
-              <button className="btn" onClick={props.onRestart}>
-                새 게임
-              </button>
-              {props.info && (
-                <button className="btn info-toggle" onClick={() => setInfoOpen((o) => !o)} aria-expanded={infoOpen}>
-                  {infoOpen ? '정보 닫기' : '📊 전적'}
-                </button>
-              )}
-            </div>
-            <div className={`side-info ${infoOpen ? 'open' : ''}`}>
-              {props.info}
-              {props.footer}
-            </div>
+    <div className="game-screen">
+      <ScreenBar title={name} chip={rest.join(' · ') || undefined} onHome={() => ask('leave', props.onBack)} />
+      <div className="game">
+        <div className="game-main">
+          <div className="board-col">
+            {props.players && <PlayerBar p={props.players.top} thinking={props.thinking} />}
+            {props.board}
+            {props.players && <PlayerBar p={props.players.bottom} thinking={props.thinking} />}
           </div>
-        </aside>
+          {/* 넓은 화면: 판 오른쪽, 판 높이에 맞춘 정보란 / 폰: 판 아래 한 줄 + 접는 정보 */}
+          <aside className="side-col">
+            <div className="side-inner">
+              {props.players && (
+                <div className="side-players">
+                  <PlayerBar p={props.players.top} thinking={props.thinking} />
+                  <div className="vs">VS</div>
+                  <PlayerBar p={props.players.bottom} thinking={props.thinking} />
+                </div>
+              )}
+              <div className="status" role="status">
+                {props.status}
+              </div>
+              <div className="controls">
+                <button className="btn soft" onClick={props.onUndo} disabled={!props.canUndo}>
+                  ↩ 무르기
+                </button>
+                {props.inProgress && props.onResign ? (
+                  <button className="btn soft danger" onClick={() => setConfirm('resign')}>
+                    🏳 기권
+                  </button>
+                ) : (
+                  <button className="btn soft" onClick={() => ask('restart', props.onRestart)}>
+                    ⟳ 새 게임
+                  </button>
+                )}
+                {props.info && (
+                  <button className="btn soft info-toggle" onClick={() => setInfoOpen((o) => !o)} aria-expanded={infoOpen}>
+                    {infoOpen ? '정보 닫기' : '📊 전적'}
+                  </button>
+                )}
+              </div>
+              <div className={`side-info ${infoOpen ? 'open' : ''}`}>
+                {props.info}
+                {props.footer}
+              </div>
+            </div>
+          </aside>
+        </div>
       </div>
       {props.result && <ResultOverlay key={props.resultKey} result={props.result} onRetry={props.onRestart} />}
+      {confirm && <ConfirmDialog kind={confirm} ranked={!!props.ranked} onCancel={() => setConfirm(null)} onConfirm={doConfirm} />}
+    </div>
+  );
+}
+
+const CONFIRM_TEXT: Record<ConfirmKind, { title: string; ok: string }> = {
+  leave: { title: '대국을 그만두고 로비로 갈까요?', ok: '그만두고 로비로' },
+  restart: { title: '이 판을 그만두고 새로 시작할까요?', ok: '새 판 시작' },
+  resign: { title: '기권할까요?', ok: '기권하기' },
+};
+
+/** 판이 날아가는 동작 전에 한 번 묻는 창. 기본 선택은 '계속 두기' */
+function ConfirmDialog({ kind, ranked, onCancel, onConfirm }: { kind: ConfirmKind; ranked: boolean; onCancel: () => void; onConfirm: () => void }) {
+  const t = CONFIRM_TEXT[kind];
+  return (
+    <div className="result-backdrop" role="dialog" aria-modal="true" aria-label={t.title} onClick={onCancel}>
+      <div className="result-card confirm-card" onClick={(e) => e.stopPropagation()}>
+        <div className="result-emoji">{kind === 'resign' ? '🏳️' : '🤔'}</div>
+        <div className="confirm-title">{t.title}</div>
+        <div className="result-sub">{ranked ? '정규 대국이라 이 판은 패배로 기록돼요.' : '두던 판은 저장되지 않아요.'}</div>
+        <div className="result-actions">
+          <button className="btn big primary" onClick={onCancel} autoFocus>
+            계속 두기
+          </button>
+          <button className="btn ghost" onClick={onConfirm}>
+            {t.ok}
+          </button>
+        </div>
+      </div>
     </div>
   );
 }

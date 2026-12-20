@@ -56,7 +56,23 @@ export function playSound(name: SoundName) {
     };
     if (name === 'tick') tone(1200, 0, 0.05, 'square', 0.06);
     else if (name === 'place') tone(520, 0, 0.08, 'triangle', 0.35);
-    else if (name === 'flip') tone(760, 0, 0.06, 'sine', 0.2);
+    else if (name === 'flip') {
+      // 디스크가 뒤집혀 판에 '딱' 닿는 소리: 아주 짧은 잡음 + 높은 톡
+      const len = Math.floor(ac.sampleRate * 0.03);
+      const buf = ac.createBuffer(1, len, ac.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / len) ** 3;
+      const src = ac.createBufferSource();
+      const f = ac.createBiquadFilter();
+      const g = ac.createGain();
+      f.type = 'bandpass';
+      f.frequency.value = 2400;
+      g.gain.value = 0.5;
+      src.buffer = buf;
+      src.connect(f).connect(g).connect(ac.destination);
+      src.start(now);
+      tone(1250, 0, 0.04, 'triangle', 0.12);
+    }
     else if (name === 'error') tone(180, 0, 0.15, 'square', 0.08);
     else if (name === 'win') {
       // 5목 완성 순간: 짧은 딩동
