@@ -170,3 +170,24 @@ export function chooseReversiMove(state: ReversiState, level: AiLevel, rng: Rng 
   const top = scored.filter((s) => s.v === scored[0].v);
   return top[Math.floor(rng() * top.length)].m;
 }
+
+/** 분석용: 지금 차례의 모든 수와 점수 (높을수록 좋음). 결정적 한 수 찾기에 쓴다 */
+export function scoreReversiMoves(state: ReversiState, depth = 4, endgame = 10): { m: Point; v: number }[] {
+  const me = state.turn;
+  const moves = getLegalMoves(state, me);
+  if (state.size !== N || moves.length === 0) return [];
+  const empties = state.board.filter((c) => c === null).length;
+  const d = empties <= endgame ? empties : depth;
+  const b = Int8Array.from(state.board, (c) => (c === null ? 0 : c === me ? 1 : -1));
+  return moves.map((m) => {
+    const i = m.y * N + m.x;
+    const flips: number[] = [];
+    flipsAt(b, i, 1, flips);
+    b[i] = 1;
+    for (const f of flips) b[f] = 1;
+    const v = -negamax(b, -1, d - 1, -Infinity, Infinity, false);
+    b[i] = 0;
+    for (const f of flips) b[f] = -1;
+    return { m, v };
+  });
+}

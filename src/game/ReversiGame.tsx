@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AI_LEVEL_NAMES, withObjectParticle } from '../ai/random';
+import { AI_LEVEL_NAMES, withAndParticle, withObjectParticle } from '../ai/random';
 import type { Point, Stone } from '../engine/common/types';
 import { opponent } from '../engine/common/types';
 import { countStones, createReversi, getLegalMoves, isLegalReversiMove, playReversi, undoReversi, type ReversiState } from '../engine/reversi/reversi';
@@ -22,6 +22,8 @@ import { loadNickname } from '../profile';
 import type { PlayerInfo } from '../ui/GameLayout';
 import { MatchInfo } from '../ui/MatchInfo';
 import { opponent as other } from '../engine/common/types';
+import { KEY_MOMENT_TEXT } from '../ai/keyMoment';
+import { useKeyMoment } from './useKeyMoment';
 
 const realMoves = (s: ReversiState) => s.moves.filter((m) => m !== null).length;
 
@@ -43,6 +45,7 @@ export function ReversiGame({ onBack, onSwitch, config, resume }: { onBack: () =
   const [resigned, setResigned] = useState(false);
   // 끝난 판 복기: 몇 번째 수까지 보여 줄지
   const [reviewAt, setReviewAt] = useState<number | null>(null);
+  const [kmView, setKmView] = useState(false);
   const playing = state.result.kind === 'playing' && !timeoutLoser;
   const aiTurn = !!ai && playing && state.turn === ai.color;
   const timer = useMoveTimer(ranked, playing && !aiTurn, state.moves.length, gameId, () => {
@@ -114,8 +117,14 @@ export function ReversiGame({ onBack, onSwitch, config, resume }: { onBack: () =
   const levelName = ai ? AI_CHARACTERS[ai.level].name : '';
   const scoreText = `흑 ${black} : 백 ${white}`;
   const outcome = r.kind === 'playing' ? null : r.kind === 'draw' ? 'draw' : ai && r.winner === ai.color ? 'lose' : 'win';
-  const { change: rankChange, justFinishedPractice } = useRecordResult('reversi', config, outcome, gameId);
+  const { change: rankChange, justFinishedPractice, missions: missionsDone } = useRecordResult('reversi', config, outcome, gameId);
   const speech = useAiSpeech(ai?.level, outcome, gameId);
+  const myColor = ai ? other(ai.color) : 'black';
+  // AI에게 진 판: 결정적 한 수 찾기
+  const lostToAi = !!ai && outcome === 'lose' && state.moves.length >= 6;
+  const keyMoment = useKeyMoment(lostToAi ? { analyze: 'reversi', moves: [...state.moves], human: myColor } : null, gameId);
+  const km = keyMoment.km;
+  const kmShown = kmView && !!km && reviewAt === km.ply;
   const baseResult: ResultInfo | null =
     r.kind === 'win'
       ? ai
@@ -126,6 +135,39 @@ export function ReversiGame({ onBack, onSwitch, config, resume }: { onBack: () =
       : r.kind === 'draw'
         ? { tone: 'draw', title: '무승부', subtitle: scoreText }
         : null;
+
+  if (baseResult && lostToAi)
+    baseResult.keyMoment = {
+      text: keyMoment.loading ? null : km ? KEY_MOMENT_TEXT[km.kind] : '크게 실수한 수는 없었어요. 정말 아깝게 졌어요!',
+      onShow: km
+        ? () => {
+            setReviewAt(km.ply);
+            setKmView(true);
+          }
+        : undefined,
+    };
+
+  if (baseResult && missionsDone.length) baseResult.mission = `🎯 미션 완료: ${missionsDone.map((m) => m.text).join(', ')} · 로비에서 보상 받기`;
+
+  if (baseResult)
+    baseResult.share = {
+      game: 'reversi',
+      tone: baseResult.tone,
+      title: baseResult.title,
+      line: ai
+        ? outcome === 'win'
+          ? `${withObjectParticle(levelName)} 이겼어요`
+          : outcome === 'lose'
+            ? `${levelName}에게 졌어요`
+            : `${withAndParticle(levelName)} 비겼어요`
+        : r.kind === 'win'
+          ? `${stoneName(r.winner)} 승리`
+          : '무승부',
+      me: ai ? `${loadNickname()} · ${rankName(loadStats().reversi.rank.step)}` : '흑',
+      opponent: ai ? `${AI_CHARACTERS[ai.level].emoji} ${levelName} (AI ${AI_LEVEL_NAMES[ai.level]})` : '백',
+      detail: `흑 ${black} : ${white} 백${ranked ? ' · 정규 대국' : ''}`,
+      board: { size: state.size, cells: state.board, mode: 'square' },
+    };
 
   const result: ResultInfo | null =
     baseResult && justFinishedPractice
@@ -142,7 +184,6 @@ export function ReversiGame({ onBack, onSwitch, config, resume }: { onBack: () =
       : baseResult;
 
   // 위: 상대(AI 또는 2P의 백), 아래: 나(또는 2P의 흑)
-  const myColor = ai ? other(ai.color) : 'black';
   const playerOf = (c: 'black' | 'white'): PlayerInfo => {
     const isAi = !!ai && c === ai.color;
     return {
@@ -182,7 +223,7 @@ export function ReversiGame({ onBack, onSwitch, config, resume }: { onBack: () =
       result={result}
       resultKey={`${gameId}-${state.moves.length}`}
       title={ai ? `리버시 · AI ${AI_LEVEL_NAMES[ai.level]}${ranked ? ' · 정규' : ' · 연습'}` : '리버시 · 2인'}
-      status={status}
+      status={kmShown ? <>💡 {KEY_MOMENT_TEXT[km!.kind]}</> : status}
       onBack={onBack}
       onSwitch={onSwitch}
       canUndo={!ranked && playing && humanCanUndo}
@@ -204,6 +245,7 @@ export function ReversiGame({ onBack, onSwitch, config, resume }: { onBack: () =
       review={playing ? undefined : { at: reviewAt, total: realMoves(state), set: setReviewAt }}
       onRestart={() => {
         setReviewAt(null);
+        setKmView(false);
         setGameId((g) => g + 1);
         setTimeoutLoser(null);
         setResigned(false);
@@ -218,8 +260,9 @@ export function ReversiGame({ onBack, onSwitch, config, resume }: { onBack: () =
           hints={reviewing ? [] : hints}
           disabled={!playing || aiTurn || reviewing}
           onPlay={onPlay}
-          ghostColor={playing && !aiTurn ? state.turn : undefined}
-          suggest={suggest}
+          ghostColor={playing && !aiTurn ? state.turn : kmShown ? myColor : undefined}
+          suggest={kmShown ? km!.better : suggest}
+          mistake={kmShown ? km!.played : null}
         />
       }
       footer={

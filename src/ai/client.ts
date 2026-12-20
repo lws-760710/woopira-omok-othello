@@ -1,7 +1,9 @@
 import type { Point } from '../engine/common/types';
-import type { AiRequest, AiResponse } from './protocol';
+import type { KeyMoment } from './keyMoment';
+import type { AiRequest, AiResponse, AnalyzeRequest, AnalyzeResponse } from './protocol';
 
 type Pending = (move: Point | null | 'failed') => void;
+const analyzing = new Map<number, (k: KeyMoment | null) => void>();
 
 let worker: Worker | null = null;
 let nextId = 1;
@@ -16,12 +18,20 @@ function resetWorker() {
   // 기다리던 요청은 모두 실패로 알려 다시 시도하게 한다
   for (const cb of pending.values()) cb('failed');
   pending.clear();
+  for (const cb of analyzing.values()) cb(null);
+  analyzing.clear();
 }
 
 function getWorker(): Worker {
   if (!worker) {
     worker = new Worker(new URL('./ai.worker.ts', import.meta.url), { type: 'module' });
-    worker.onmessage = (e: MessageEvent<AiResponse>) => {
+    worker.onmessage = (e: MessageEvent<AiResponse | AnalyzeResponse>) => {
+      if ('keyMoment' in e.data) {
+        const done = analyzing.get(e.data.id);
+        analyzing.delete(e.data.id);
+        done?.(e.data.keyMoment);
+        return;
+      }
       const cb = pending.get(e.data.id);
       pending.delete(e.data.id);
       cb?.(e.data.move);
@@ -75,4 +85,26 @@ export async function askAi(req: WithoutId<AiRequest>, minDelayMs = randomThinkD
   const wait = Math.max(0, minDelayMs - (performance.now() - started));
   await new Promise((r) => setTimeout(r, wait));
   return move;
+}
+
+/** 진 판의 결정적 한 수를 Worker에서 찾는다. 오래 걸리거나 실패하면 null */
+export function askKeyMoment(req: WithoutId<AnalyzeRequest>): Promise<KeyMoment | null> {
+  const id = nextId++;
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      analyzing.delete(id);
+      resolve(null);
+    }, 15_000);
+    analyzing.set(id, (k) => {
+      clearTimeout(timer);
+      resolve(k);
+    });
+    try {
+      getWorker().postMessage({ ...req, id } as AnalyzeRequest);
+    } catch {
+      analyzing.delete(id);
+      clearTimeout(timer);
+      resolve(null);
+    }
+  });
 }

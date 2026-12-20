@@ -22,6 +22,8 @@ export interface BoardCanvasProps {
   ghostColor?: Stone;
   /** 힌트로 추천하는 자리 */
   suggest?: Point | null;
+  /** 결정적 한 수: 실제로 둔 자리 (빨간 점선 고리) */
+  mistake?: Point | null;
 }
 
 const COLORS = {
@@ -46,6 +48,8 @@ interface BoardAnim {
 export const DROP_MS = 220;
 export const FLIP_MS = 420;
 export const FLIP_STAGGER_MS = 60;
+/** 5목 완성 연출 길이 */
+export const WIN_FX_MS = 1800;
 
 const reduceMotion = () => typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
 
@@ -85,6 +89,10 @@ export function BoardCanvas(props: BoardCanvasProps) {
   const raf = useRef(0);
   const [pending, setPending] = useState<Point | null>(null);
   const [hover, setHover] = useState<Point | null>(null);
+  // 5목 완성 연출: 승리 줄이 처음 생긴 시각
+  const hlKey = props.highlight?.map((h) => h.y * props.size + h.x).join(',') ?? '';
+  const hlRef = useRef<{ key: string; start: number }>({ key: '', start: 0 });
+  if (hlRef.current.key !== hlKey) hlRef.current = { key: hlKey, start: hlKey && !reduceMotion() ? performance.now() : 0 };
 
   // 판이 바뀌었을 때만 움직임을 새로 시작한다 (초읽기로 다시 그려질 때는 이어서)
   if (prevBoard.current !== props.board && pending) setPending(null);
@@ -115,10 +123,12 @@ export function BoardCanvas(props: BoardCanvasProps) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const a = anim.current;
       const elapsed = a ? performance.now() - a.start : 0;
-      drawBoard(ctx, css, { ...props, ghost: props.disabled ? null : (pending ?? hover), ghostPending: !!pending }, a, elapsed);
+      const hl = hlRef.current;
+      const hlElapsed = hl.start ? performance.now() - hl.start : WIN_FX_MS;
+      drawBoard(ctx, css, { ...props, ghost: props.disabled ? null : (pending ?? hover), ghostPending: !!pending }, a, elapsed, hlElapsed);
       const longest = a ? Math.max(DROP_MS, ...[...a.flips.values()].map((d) => d + FLIP_MS)) : 0;
-      if (a && elapsed < longest) raf.current = requestAnimationFrame(draw);
-      else anim.current = null;
+      if (a && elapsed >= longest) anim.current = null;
+      if ((a && elapsed < longest) || hlElapsed < WIN_FX_MS) raf.current = requestAnimationFrame(draw);
     };
     draw();
     const ro = new ResizeObserver(() => draw());
@@ -203,7 +213,7 @@ function toCell(size: number, mode: 'intersection' | 'square', css: number, px: 
   return x >= 0 && y >= 0 && x < size && y < size ? { x, y } : null;
 }
 
-function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasProps & { ghost?: Point | null; ghostPending?: boolean }, anim: BoardAnim | null, elapsed: number) {
+export function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasProps & { ghost?: Point | null; ghostPending?: boolean }, anim: BoardAnim | null, elapsed: number, hlElapsed = WIN_FX_MS) {
   const { size, mode, board } = p;
   const { pad, step, center } = layout(size, mode, css);
 
@@ -368,16 +378,20 @@ function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasPro
     ctx.stroke();
   }
 
-  // 승리 줄 강조
-  if (p.highlight?.length) {
-    ctx.strokeStyle = '#ff4d4d';
-    ctx.lineWidth = Math.max(2, step * 0.1);
-    for (const h of p.highlight) {
-      ctx.beginPath();
-      ctx.arc(center(h.x), center(h.y), r * 0.9, 0, Math.PI * 2);
-      ctx.stroke();
-    }
+  // 결정적 한 수: 실제로 둔 자리를 빨간 점선 고리로
+  if (p.mistake) {
+    ctx.save();
+    ctx.strokeStyle = '#e03131';
+    ctx.lineWidth = Math.max(2.5, step * 0.1);
+    ctx.setLineDash([step * 0.16, step * 0.1]);
+    ctx.beginPath();
+    ctx.arc(center(p.mistake.x), center(p.mistake.y), r * 1.05, 0, Math.PI * 2);
+    ctx.stroke();
+    ctx.restore();
   }
+
+  // 승리 줄 강조: 금빛 줄이 첫 돌부터 끝 돌까지 그어지고, 돌이 차례로 반짝인 뒤 은은하게 남는다
+  if (p.highlight?.length) drawWinLine(ctx, p.highlight, center, r, hlElapsed);
 
   // 마지막 수 표시: 돌 위 큰 빨간 점 + 테두리 (작은 화면에서도 상대 수가 바로 보이게)
   if (p.lastMove && !(anim?.placed.has(p.lastMove.y * size + p.lastMove.x) && elapsed < DROP_MS)) {
@@ -467,6 +481,87 @@ function drawDisc(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: numb
     ctx.beginPath();
     ctx.ellipse(cx, cy, w * 0.72, r * 0.72, 0, 0, Math.PI * 2);
     ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/** 5목 완성 연출 (hlElapsed ≥ WIN_FX_MS면 끝난 모습) */
+function drawWinLine(ctx: CanvasRenderingContext2D, line: readonly Point[], center: (i: number) => number, r: number, t: number) {
+  const pts = [...line].sort((a, b) => a.x - b.x || a.y - b.y).map((q) => ({ x: center(q.x), y: center(q.y) }));
+  const first = pts[0];
+  const last = pts[pts.length - 1];
+  const ease = (v: number) => 1 - (1 - Math.min(1, Math.max(0, v))) ** 3;
+  const draw = ease(t / 450); // 줄이 그어지는 정도
+  const ex = first.x + (last.x - first.x) * draw;
+  const ey = first.y + (last.y - first.y) * draw;
+  const pulse = t < WIN_FX_MS ? 0.5 + 0.5 * Math.sin((t / 1000) * Math.PI * 4) : 0.6;
+
+  ctx.save();
+  ctx.lineCap = 'round';
+  // 바깥 빛
+  ctx.shadowColor = 'rgba(255, 200, 40, 0.9)';
+  ctx.shadowBlur = r * (0.8 + 0.8 * pulse);
+  ctx.strokeStyle = 'rgba(255, 214, 80, 0.55)';
+  ctx.lineWidth = r * 0.9;
+  ctx.beginPath();
+  ctx.moveTo(first.x, first.y);
+  ctx.lineTo(ex, ey);
+  ctx.stroke();
+  // 가운데 밝은 심
+  ctx.shadowBlur = 0;
+  ctx.strokeStyle = 'rgba(255, 250, 220, 0.9)';
+  ctx.lineWidth = Math.max(2, r * 0.18);
+  ctx.beginPath();
+  ctx.moveTo(first.x, first.y);
+  ctx.lineTo(ex, ey);
+  ctx.stroke();
+
+  // 돌마다 금빛 고리: 줄이 지나가면 차례로 '톡' 커졌다가 자리 잡음
+  pts.forEach((q, i) => {
+    const at = 120 + i * 90;
+    const k = t - at;
+    if (k < 0) return;
+    const pop = k < 260 ? 1 + 0.35 * Math.sin((k / 260) * Math.PI) : 1;
+    ctx.strokeStyle = '#ffc928';
+    ctx.shadowColor = 'rgba(255, 190, 0, 0.9)';
+    ctx.shadowBlur = r * 0.6;
+    ctx.lineWidth = Math.max(2.5, r * 0.16);
+    ctx.beginPath();
+    ctx.arc(q.x, q.y, r * 0.98 * pop, 0, Math.PI * 2);
+    ctx.stroke();
+  });
+  ctx.shadowBlur = 0;
+
+  // 반짝이 별: 줄을 따라 튀어 나왔다 사라짐
+  if (t < WIN_FX_MS) {
+    for (let i = 0; i < 14; i++) {
+      const born = 250 + (i % 7) * 80;
+      const life = 900;
+      const k = (t - born) / life;
+      if (k <= 0 || k >= 1) continue;
+      const seg = (i * 0.37) % 1;
+      const bx = first.x + (last.x - first.x) * seg;
+      const by = first.y + (last.y - first.y) * seg;
+      const ang = i * 2.39996;
+      const dist = r * (0.6 + 2.2 * ease(k));
+      const sx = bx + Math.cos(ang) * dist;
+      const sy = by + Math.sin(ang) * dist;
+      const size = r * 0.28 * (1 - k);
+      ctx.globalAlpha = 1 - k;
+      ctx.fillStyle = i % 2 ? '#fff6c2' : '#ffd43b';
+      ctx.beginPath();
+      for (let j = 0; j < 8; j++) {
+        const rr = j % 2 ? size * 0.4 : size;
+        const a = (j / 8) * Math.PI * 2 + k * 3;
+        const px = sx + Math.cos(a) * rr;
+        const py = sy + Math.sin(a) * rr;
+        if (j) ctx.lineTo(px, py);
+        else ctx.moveTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
   ctx.restore();
 }

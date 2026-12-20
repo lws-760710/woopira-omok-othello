@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { AI_CHARACTERS } from '../ai/characters';
 import { AI_LEVEL_NAMES } from '../ai/random';
-import { PUZZLE_REWARD_HINTS, solvedToday } from '../puzzle/daily';
+import { PUZZLE_REWARD_HINTS, puzzleStreak, solvedToday } from '../puzzle/daily';
 import { abandonSavedGame, loadSavedGame, savedSummary, type SavedGame } from '../game/resume';
 import { aiConfigFrom, describeSetup, loadSetup, type GameKind } from '../game/setupStore';
 import type { MatchConfig } from '../game/types';
@@ -11,6 +11,7 @@ import { loadStats, totals, type GameStats, type Stats } from '../stats/stats';
 import { CYCLE, REWARDS, checkIn, currentStreak, loadAttendance, stampsInCycle, type Attendance, type CheckInResult } from '../daily/attendance';
 import { FREE_HINTS_PER_DAY, addBonusHints, hintsLeft } from '../prefs';
 import { SoundButtons } from './SoundButtons';
+import { ALL_DONE_REWARD, MISSIONS, MISSION_REWARD, claimMission, loadMissions } from '../daily/missions';
 import { setMusicOn } from './music';
 import { setMuted } from './sound';
 
@@ -109,6 +110,7 @@ export function Lobby(props: {
               <div className="tile-body">
                 <div className="tile-title">
                   오늘의 묘수 <span className="puzzle-count">{solvedToday()}/3</span>
+                  {puzzleStreak() > 0 && <span className="puzzle-streak small">🔥 {puzzleStreak()}일 연속</span>}
                 </div>
                 <p>
                   {solvedToday() >= 3 ? (
@@ -123,6 +125,7 @@ export function Lobby(props: {
               <span className="tile-go" aria-hidden="true">›</span>
             </button>
           </div>
+          <MissionCard onClaim={() => refresh((n) => n + 1)} />
         </section>
 
         <footer className="maker">제작 · 우피라 · 버전 {__APP_VERSION__}</footer>
@@ -351,6 +354,70 @@ function useFitZoom(ref: React.RefObject<HTMLElement | null>): { zoom: number; b
     };
   }, [ref, baseW]);
   return { zoom, baseW };
+}
+
+/** 오늘의 미션 3개: 진행 막대와 '받기' 버튼 */
+function MissionCard({ onClaim }: { onClaim: () => void }) {
+  const [m, setM] = useState(() => loadMissions());
+  const [flash, setFlash] = useState<string | null>(null);
+  useEffect(() => {
+    if (!flash) return;
+    const t = setTimeout(() => setFlash(null), 2500);
+    return () => clearTimeout(t);
+  }, [flash]);
+  const doneCount = m.claimed.filter(Boolean).length;
+  return (
+    <div className="missions" role="group" aria-label="오늘의 미션">
+      <div className="missions-head">
+        <b>🎯 오늘의 미션</b>
+        <span className="missions-sub">{m.bonus ? '오늘 미션 모두 완료! 🎉' : `하나에 💡+${MISSION_REWARD} · 셋 다 하면 💡+${ALL_DONE_REWARD} 더 (${doneCount}/3)`}</span>
+      </div>
+      {m.ids.map((id, i) => {
+        const def = MISSIONS[id];
+        const p = Math.min(def.goal, m.progress[i]);
+        const ready = p >= def.goal && !m.claimed[i];
+        return (
+          <div key={id} className={`mission-row${m.claimed[i] ? ' claimed' : ''}`}>
+            <span className="mission-icon" aria-hidden="true">
+              {def.icon}
+            </span>
+            <div className="mission-body">
+              <div className="mission-text">{def.text}</div>
+              <div className="mission-bar" aria-hidden="true">
+                <span style={{ width: `${(p / def.goal) * 100}%` }} />
+              </div>
+            </div>
+            {m.claimed[i] ? (
+              <span className="mission-state done">받음 ✓</span>
+            ) : ready ? (
+              <button
+                className="btn primary mission-claim"
+                onClick={() => {
+                  const n = claimMission(i);
+                  if (!n) return;
+                  addBonusHints(n);
+                  setM(loadMissions());
+                  setFlash(`💡 힌트 ${n}개를 받았어요${n > MISSION_REWARD ? ' (완료 보상 포함)' : ''}`);
+                  onClaim();
+                }}
+              >
+                받기 💡+{MISSION_REWARD}
+              </button>
+            ) : (
+              <span className="mission-state">
+                {p}/{def.goal}
+              </span>
+            )}
+          </div>
+        );
+      })}
+      {flash && (
+        <div className="mission-flash" role="status">
+          {flash}
+        </div>
+      )}
+    </div>
+  );
 }
 
 /** 다음 출석 보상까지 남은 날 */
