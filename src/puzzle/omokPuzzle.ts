@@ -1,4 +1,6 @@
-import { LINE_DIRECTIONS, opponent, type Cell, type Point, type Stone } from '../engine/common/types';
+import { LINE_DIRECTIONS, opponent, type Point, type Stone } from '../engine/common/types';
+import { candidates, fiveCells, isWinningMove, makesFive } from '../engine/omok/vcf';
+export { candidates, fiveCells, isWinningMove };
 import { checkOmokMove, createOmok, playOmok, type OmokState } from '../engine/omok/omok';
 
 /**
@@ -21,68 +23,6 @@ export const PUZZLE_NAMES: Record<PuzzleLevel, string> = { 1: '쉬움', 2: '보�
 
 const idx = (s: OmokState, x: number, y: number) => y * s.size + x;
 const inside = (s: OmokState, x: number, y: number) => x >= 0 && y >= 0 && x < s.size && y < s.size;
-
-/** color가 p에 두면 5목(규칙상 승리)이 되는가 */
-function makesFive(s: OmokState, p: Point, color: Stone): boolean {
-  for (const d of LINE_DIRECTIONS) {
-    let n = 1;
-    for (const sign of [1, -1]) {
-      let x = p.x + d.x * sign;
-      let y = p.y + d.y * sign;
-      while (inside(s, x, y) && s.board[idx(s, x, y)] === color) {
-        n++;
-        x += d.x * sign;
-        y += d.y * sign;
-      }
-    }
-    if (n === 5 || (n > 5 && s.rules.allowOverline)) return true;
-  }
-  return false;
-}
-
-/** 돌 근처(2칸 안)의 빈 칸 */
-export function candidates(s: OmokState): Point[] {
-  const out: Point[] = [];
-  const near = new Uint8Array(s.size * s.size);
-  s.board.forEach((c: Cell, i) => {
-    if (!c) return;
-    const cx = i % s.size;
-    const cy = Math.floor(i / s.size);
-    for (let dy = -2; dy <= 2; dy++)
-      for (let dx = -2; dx <= 2; dx++) if (inside(s, cx + dx, cy + dy)) near[idx(s, cx + dx, cy + dy)] = 1;
-  });
-  for (let y = 0; y < s.size; y++)
-    for (let x = 0; x < s.size; x++) if (near[idx(s, x, y)] && !s.board[idx(s, x, y)]) out.push({ x, y });
-  return out;
-}
-
-/** color가 두면 바로 5목이 되는 빈 칸들 */
-export function fiveCells(s: OmokState, color: Stone): Point[] {
-  return candidates(s).filter((p) => makesFive(s, p, color));
-}
-
-/**
- * 지금 차례(s.turn)가 m에 두면 상대가 어떻게 막아도 n수 안에 이기는가
- * (n수 = 내가 두는 수의 개수, 마지막 수가 5목)
- */
-export function isWinningMove(s: OmokState, m: Point, n: number): boolean {
-  if (s.result.kind !== 'playing' || checkOmokMove(s, m)) return false;
-  const me = s.turn;
-  if (makesFive(s, m, me)) return true;
-  if (n < 2) return false;
-  const s1 = playOmok(s, m);
-  if (fiveCells(s1, opponent(me)).length > 0) return false; // 상대가 먼저 5목
-  const threats = fiveCells(s1, me);
-  if (threats.length >= 2) return true; // 둘 다 막을 수 없다
-  if (threats.length === 1 && n >= 3) {
-    const block = threats[0];
-    if (checkOmokMove(s1, block)) return true; // 막는 자리가 금수
-    const s2 = playOmok(s1, block);
-    if (s2.result.kind !== 'playing') return false;
-    return candidates(s2).some((m2) => isWinningMove(s2, m2, n - 1));
-  }
-  return false;
-}
 
 /** 이기는 데 필요한 가장 적은 수 (max 안에 없으면 0) */
 export function minWin(s: OmokState, max: number): number {
