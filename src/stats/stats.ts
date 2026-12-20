@@ -21,7 +21,11 @@ export interface GameStats {
   streak: number;
   bestStreak: number;
   rank: Rank;
+  /** 최근 AI 대전 결과 (오래된 것 → 최근, 최대 RECENT_MAX개) */
+  recent: Outcome[];
 }
+
+export const RECENT_MAX = 10;
 
 export interface Stats {
   version: 1;
@@ -38,6 +42,7 @@ const emptyGame = (): GameStats => ({
   streak: 0,
   bestStreak: 0,
   rank: { ...INITIAL_RANK },
+  recent: [],
 });
 
 export const emptyStats = (): Stats => ({ version: 1, omok: emptyGame(), reversi: emptyGame() });
@@ -91,6 +96,7 @@ export function recordAiGame(game: GameKind, level: AiLevel, outcome: Outcome, s
   } else if (outcome === 'lose') {
     g.streak = 0;
   }
+  g.recent = [...(Array.isArray(g.recent) ? g.recent : []), outcome].slice(-RECENT_MAX);
   const change = applyRankResult(g.rank, level, outcome);
   g.rank = change.after;
   saveStats(stats, storage);
