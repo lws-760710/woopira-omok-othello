@@ -1,4 +1,5 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
+import { playSound } from './sound';
 import type { Cell, Point, Stone } from '../engine/common/types';
 
 export interface BoardCanvasProps {
@@ -15,6 +16,12 @@ export interface BoardCanvasProps {
   highlight?: readonly Point[];
   disabled?: boolean;
   onPlay: (p: Point) => void;
+  /** 착수 확인: 첫 탭은 미리 놓아 보기, 같은 자리를 한 번 더 누르면 확정 */
+  confirmMove?: boolean;
+  /** 미리보기 돌 색 (지금 둘 사람) */
+  ghostColor?: Stone;
+  /** 힌트로 추천하는 자리 */
+  suggest?: Point | null;
 }
 
 const COLORS = {
@@ -76,8 +83,12 @@ export function BoardCanvas(props: BoardCanvasProps) {
   const prevBoard = useRef<readonly Cell[] | null>(null);
   const anim = useRef<BoardAnim | null>(null);
   const raf = useRef(0);
+  const [pending, setPending] = useState<Point | null>(null);
+  const [hover, setHover] = useState<Point | null>(null);
 
   // 판이 바뀌었을 때만 움직임을 새로 시작한다 (초읽기로 다시 그려질 때는 이어서)
+  if (prevBoard.current !== props.board && pending) setPending(null);
+  if (props.disabled && pending) setPending(null);
   if (prevBoard.current !== props.board) {
     const d = reduceMotion() ? null : diffBoards(props.size, prevBoard.current, props.board);
     anim.current = d ? { ...d, start: performance.now() } : null;
@@ -102,7 +113,7 @@ export function BoardCanvas(props: BoardCanvasProps) {
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
       const a = anim.current;
       const elapsed = a ? performance.now() - a.start : 0;
-      drawBoard(ctx, css, props, a, elapsed);
+      drawBoard(ctx, css, { ...props, ghost: props.disabled ? null : (pending ?? hover), ghostPending: !!pending }, a, elapsed);
       const longest = a ? Math.max(DROP_MS, ...[...a.flips.values()].map((d) => d + FLIP_MS)) : 0;
       if (a && elapsed < longest) raf.current = requestAnimationFrame(draw);
       else anim.current = null;
@@ -116,21 +127,59 @@ export function BoardCanvas(props: BoardCanvasProps) {
     };
   });
 
-  const handlePointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
-    if (props.disabled) return;
+  const cellAt = (e: React.PointerEvent<HTMLCanvasElement>) => {
     const rect = e.currentTarget.getBoundingClientRect();
     const p = toCell(props.size, props.mode, rect.width, e.clientX - rect.left, e.clientY - rect.top);
-    if (p) props.onPlay(p);
+    return p && !props.board[p.y * props.size + p.x] ? p : null;
+  };
+  const same = (a: Point | null, b: Point | null) => !!a && !!b && a.x === b.x && a.y === b.y;
+
+  const handlePointer = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (props.disabled) return;
+    const p = cellAt(e);
+    if (!p) return;
+    if (!props.confirmMove || same(p, pending)) {
+      setPending(null);
+      props.onPlay(p);
+    } else {
+      setPending(p);
+      playSound('tick');
+    }
+  };
+  // 마우스: 올려 둔 자리에 반투명 돌 미리보기
+  const handleMove = (e: React.PointerEvent<HTMLCanvasElement>) => {
+    if (e.pointerType !== 'mouse' || props.disabled || !props.ghostColor) return;
+    let p = cellAt(e);
+    // 리버시: 둘 수 있는 자리에서만 미리보기
+    if (p && props.hints && !props.hints.some((h) => same(h, p))) p = null;
+    if (!same(p, hover)) setHover(p);
   };
 
   return (
-    <div ref={wrapRef} className="board-wrap" style={{ width: '100%', display: 'flex', justifyContent: 'center' }}>
+    <div ref={wrapRef} className="board-wrap" style={{ width: '100%', display: 'flex', justifyContent: 'center', position: 'relative' }}>
       <canvas
         ref={canvasRef}
         onPointerUp={handlePointer}
+        onPointerMove={handleMove}
+        onPointerLeave={() => setHover(null)}
         style={{ touchAction: 'manipulation', borderRadius: 12, boxShadow: '0 6px 18px rgba(0,0,0,.25)', cursor: props.disabled ? 'default' : 'pointer' }}
         aria-label="게임판"
       />
+      {pending && !props.disabled && (
+        <div className={`confirm-pill ${pending.y < props.size / 2 ? 'bottom' : 'top'}`} role="status">
+          <span>같은 자리를 한 번 더 누르면 둬요</span>
+          <button
+            className="btn primary"
+            onClick={() => {
+              const p = pending;
+              setPending(null);
+              props.onPlay(p);
+            }}
+          >
+            여기 두기
+          </button>
+        </div>
+      )}
     </div>
   );
 }
@@ -152,7 +201,7 @@ function toCell(size: number, mode: 'intersection' | 'square', css: number, px: 
   return x >= 0 && y >= 0 && x < size && y < size ? { x, y } : null;
 }
 
-function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasProps, anim: BoardAnim | null, elapsed: number) {
+function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasProps & { ghost?: Point | null; ghostPending?: boolean }, anim: BoardAnim | null, elapsed: number) {
   const { size, mode, board } = p;
   const { pad, step, center } = layout(size, mode, css);
 
@@ -260,6 +309,55 @@ function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasPro
     }
   }
 
+  // 착수 미리보기: 반투명 돌, 확인 대기 중이면 십자선으로 자리를 짚어 준다
+  if (p.ghost && p.ghostColor && !board[p.ghost.y * size + p.ghost.x]) {
+    const gx = center(p.ghost.x);
+    const gy = center(p.ghost.y);
+    if (p.ghostPending) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(224, 49, 49, .75)';
+      ctx.lineWidth = Math.max(1.5, step * 0.06);
+      ctx.setLineDash([step * 0.25, step * 0.15]);
+      ctx.beginPath();
+      ctx.moveTo(pad * 0.5, gy);
+      ctx.lineTo(css - pad * 0.5, gy);
+      ctx.moveTo(gx, pad * 0.5);
+      ctx.lineTo(gx, css - pad * 0.5);
+      ctx.stroke();
+      ctx.restore();
+    }
+    ctx.save();
+    ctx.globalAlpha = p.ghostPending ? 0.75 : 0.45;
+    if (mode === 'square') drawDisc(ctx, gx, gy, r, p.ghostColor, 1, 0);
+    else drawStone(ctx, gx, gy, r, p.ghostColor, false);
+    ctx.restore();
+    if (p.ghostPending) {
+      ctx.strokeStyle = '#e03131';
+      ctx.lineWidth = Math.max(2, step * 0.08);
+      ctx.beginPath();
+      ctx.arc(gx, gy, r * 1.12, 0, Math.PI * 2);
+      ctx.stroke();
+    }
+  }
+
+  // 힌트 추천 자리: 초록 고리 + 반투명 돌
+  if (p.suggest && !board[p.suggest.y * size + p.suggest.x]) {
+    const sx = center(p.suggest.x);
+    const sy = center(p.suggest.y);
+    if (p.ghostColor) {
+      ctx.save();
+      ctx.globalAlpha = 0.35;
+      if (mode === 'square') drawDisc(ctx, sx, sy, r, p.ghostColor, 1, 0);
+      else drawStone(ctx, sx, sy, r, p.ghostColor, false);
+      ctx.restore();
+    }
+    ctx.strokeStyle = '#2f9e44';
+    ctx.lineWidth = Math.max(2.5, step * 0.1);
+    ctx.beginPath();
+    ctx.arc(sx, sy, r * 1.15, 0, Math.PI * 2);
+    ctx.stroke();
+  }
+
   // 승리 줄 강조
   if (p.highlight?.length) {
     ctx.strokeStyle = '#ff4d4d';
@@ -271,13 +369,17 @@ function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasPro
     }
   }
 
-  // 마지막 수 표시
-  if (p.lastMove) {
-    const c = board[p.lastMove.y * size + p.lastMove.x];
-    ctx.fillStyle = c === 'black' ? '#ff6b6b' : '#e03131';
+  // 마지막 수 표시: 돌 위 큰 빨간 점 + 테두리 (작은 화면에서도 상대 수가 바로 보이게)
+  if (p.lastMove && !(anim?.placed.has(p.lastMove.y * size + p.lastMove.x) && elapsed < DROP_MS)) {
+    const lx = center(p.lastMove.x);
+    const ly = center(p.lastMove.y);
+    ctx.fillStyle = '#e03131';
+    ctx.strokeStyle = '#fff';
+    ctx.lineWidth = Math.max(1.5, r * 0.08);
     ctx.beginPath();
-    ctx.arc(center(p.lastMove.x), center(p.lastMove.y), r * 0.22, 0, Math.PI * 2);
+    ctx.arc(lx, ly, r * 0.3, 0, Math.PI * 2);
     ctx.fill();
+    ctx.stroke();
   }
 }
 

@@ -2,6 +2,7 @@ import type { AiLevel } from '../ai/random';
 import { AI_LEVEL_NAMES } from '../ai/random';
 import type { Stone } from '../engine/common/types';
 import type { MatchConfig } from './types';
+import { FIRST_PRACTICE_GAMES, gamesPlayed } from '../prefs';
 
 export type GameKind = 'omok' | 'reversi';
 
@@ -18,7 +19,20 @@ export interface SavedSetup {
 const key = (game: GameKind) => `hbs.setup.${game}`;
 const DEFAULT: SavedSetup = { level: 2, color: 'black', boardSize: 19, ranked: true };
 
+/** 설정 화면에서 직접 고른 적이 있는지 */
+export function hasSavedSetup(game: GameKind): boolean {
+  try {
+    return !!localStorage.getItem(key(game));
+  } catch {
+    return false;
+  }
+}
+
+/** 아직 고른 적이 없으면: 처음 몇 판은 연습 대국(시간 제한 없음, 무르기 가능)으로 시작 */
+const defaultRanked = () => gamesPlayed() >= FIRST_PRACTICE_GAMES;
+
 export function loadSetup(game: GameKind): SavedSetup {
+  if (!hasSavedSetup(game)) return { ...DEFAULT, ranked: defaultRanked() };
   try {
     const v = JSON.parse(localStorage.getItem(key(game)) ?? '') as Partial<SavedSetup>;
     return {

@@ -8,12 +8,14 @@ import type { ResultInfo } from '../ui/ResultOverlay';
 import { playSound } from '../ui/sound';
 import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
+import { useHintButton } from './useHintButton';
 import { useRecordResult } from './useRecordResult';
 import { useMoveTimer } from './useMoveTimer';
 import type { Stone } from '../engine/common/types';
 import { rankName } from '../stats/rank';
 import { loadStats, recordAiGame } from '../stats/stats';
 import { loadNickname } from '../profile';
+import { confirmMoveOn, setConfirmMove } from '../prefs';
 import type { PlayerInfo } from '../ui/GameLayout';
 import { MatchInfo } from '../ui/MatchInfo';
 import { opponent as other } from '../engine/common/types';
@@ -22,6 +24,7 @@ import { opponent as other } from '../engine/common/types';
 export function OmokGame({ onBack, config }: { onBack: () => void; config: MatchConfig }) {
   const [state, setState] = useState(() => createOmok({}, config.boardSize ?? 19));
   const [message, setMessage] = useState<string | null>(null);
+  const [confirmOn, setConfirmOn] = useState(confirmMoveOn);
   const ai = config.ai;
   const [gameId, setGameId] = useState(0);
   // 정규 대국(초읽기·무르기 없음·급수 반영). AI 대전에서만, 기본값
@@ -56,11 +59,14 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
     if (checkOmokMove(state, p) === null) apply(state, p);
   });
 
+  // 연습 대국·2인 대전에서 쓸 수 있는 힌트
+  const { hint, suggest } = useHintButton(playing && !aiTurn ? { game: 'omok', state, level: 5 } : null, !ranked);
+
   const onPlay = (p: Point) => {
     if (aiTurn) return;
     const err = checkOmokMove(state, p);
     if (err === 'forbidden-double-three') {
-      setMessage('쌍삼(3-3)은 둘 수 없어요');
+      setMessage('여기 두면 열린 삼이 두 개 생겨요 (쌍삼 금지)');
       playSound('error');
       return;
     }
@@ -96,7 +102,7 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
 
   const levelName = ai ? `AI ${AI_LEVEL_NAMES[ai.level]}` : '';
   const outcome = r.kind === 'playing' ? null : r.kind === 'draw' ? 'draw' : ai && r.winner === ai.color ? 'lose' : 'win';
-  const rankChange = useRecordResult('omok', config, outcome, gameId);
+  const { change: rankChange, justFinishedPractice } = useRecordResult('omok', config, outcome, gameId);
   const baseResult: ResultInfo | null =
     r.kind === 'win'
       ? ai
@@ -109,7 +115,9 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
         : null;
 
   const result: ResultInfo | null =
-    baseResult && rankChange
+    baseResult && justFinishedPractice
+      ? { ...baseResult, badge: '🎓 연습 3판 완료! 다음 판부터는 정규 대국으로 급수를 올려요' }
+      : baseResult && rankChange
       ? {
           ...baseResult,
           badge: rankChange.promoted
@@ -151,6 +159,8 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
       onBack={onBack}
       canUndo={!ranked && playing && state.moves.length > (ai && ai.color === 'black' ? 1 : 0) && !aiTurn}
       onUndo={undo}
+      game="omok"
+      hint={hint}
       ranked={ranked}
       inProgress={inProgress}
       onResign={() => {
@@ -179,9 +189,27 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
           highlight={r.kind === 'win' ? r.line : undefined}
           disabled={!playing || aiTurn}
           onPlay={onPlay}
+          confirmMove={confirmOn}
+          ghostColor={playing && !aiTurn ? state.turn : undefined}
+          suggest={suggest}
         />
       }
-      footer={<p className="hint">정확히 5개를 먼저 이으면 승리 (6목은 무효) · 쌍삼(3-3) 금지 (X 표시)</p>}
+      footer={
+        <>
+          <label className="hint">
+            <input
+              type="checkbox"
+              checked={confirmOn}
+              onChange={(e) => {
+                setConfirmOn(e.target.checked);
+                setConfirmMove(e.target.checked);
+              }}
+            />{' '}
+            착수 확인 (한 번 더 눌러야 둬요)
+          </label>
+          <p className="hint">정확히 5개를 먼저 이으면 승리 (6목은 무효) · 쌍삼(3-3) 금지 (X 표시)</p>
+        </>
+      }
     />
   );
 }
