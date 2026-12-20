@@ -662,3 +662,7 @@ html { background: #2b1a0c; }
 .today-tile { min-height: 76px; }
 .nowrap { white-space: nowrap; }
 @media (max-width: 520px) { .recent-marks .rmark:nth-last-child(n+6) { display: none; } }
+/* 로비 상단 바도 로비 확대를 따라 커진다 (Lobby.tsx의 --bar-zoom) */
+.lobby-screen > .appbar { zoom: var(--bar-zoom, 1); }
+/* 한글이 낱글자 사이에서 끊기지 않게 단어 단위로 줄바꿈 */
+.lobby { word-break: keep-all; overflow-wrap: anywhere; }
