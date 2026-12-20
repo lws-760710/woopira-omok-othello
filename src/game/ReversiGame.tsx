@@ -10,6 +10,7 @@ import { playSound } from '../ui/sound';
 import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
 import { useAiSpeech } from './useAiSpeech';
+import { setMusicTheme } from '../ui/music';
 import { AI_CHARACTERS } from '../ai/characters';
 import { clearSavedGame, replayReversi, saveGame } from './resume';
 import { useHintButton } from './useHintButton';
@@ -27,6 +28,11 @@ const realMoves = (s: ReversiState) => s.moves.filter((m) => m !== null).length;
 /** 리버시: AI 대전 또는 로컬 2인 대전 */
 export function ReversiGame({ onBack, onSwitch, config, resume }: { onBack: () => void; onSwitch?: () => void; config: MatchConfig; resume?: Point[] }) {
   const [state, setState] = useState(() => (resume ? replayReversi(resume) : createReversi()));
+  // 리버시 화면에서는 리버시 곡("초록 섬"), 나가면 기본 곡으로
+  useEffect(() => {
+    setMusicTheme('reversi');
+    return () => setMusicTheme('omok');
+  }, []);
   const [showHints, setShowHints] = useState(true);
   const ai = config.ai;
   const [gameId, setGameId] = useState(0);
