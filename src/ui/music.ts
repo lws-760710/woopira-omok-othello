@@ -3,7 +3,7 @@ import { audioContext } from './sound';
 /**
  * 배경음악: 음원 파일 없이 브라우저에서 실시간으로 만드는 경쾌한 캐주얼 게임 음악.
  * - 우리가 직접 만든 코드이므로 저작권·라이선스 문제가 없다 (외부 곡·녹음 사용 안 함)
- * - 124 BPM, C장조 C → Am → F → G 진행. 통통 튀는 베이스, 마림바 멜로디, 가벼운 박자 소리
+ * - 124 BPM, C장조 C → Am → F → G 진행. 통통 튀는 베이스, 마림바 멜로디, 철금(글로켄슈필)·탬버린, 가벼운 박자 소리
  * - 멜로디는 4마디 악구를 만들어 한 번 반복(귀에 붙게)한 뒤 새 악구로 넘어가 질리지 않게 한다
  * - 16마디마다 드럼이 빠지는 쉬는 구간이 있어 대국 중 집중을 덜 방해한다
  * - 작은 볼륨, 효과음과 따로 켜고 끌 수 있음. 화면을 떠나면 멈춘다
@@ -142,6 +142,21 @@ function stab(ctx: BaseAudioContext, out: AudioNode, notes: number[], t: number)
   for (const n of notes) tone(ctx, out, 'triangle', freq(n), t, 0.07, 0.16);
 }
 
+/** 글로켄슈필(철금): 맑게 '띵' — 기본음 + 금속성의 비정수 배음 */
+function glock(ctx: BaseAudioContext, out: AudioNode, note: number, t: number, vol = 0.12) {
+  const f = freq(note);
+  tone(ctx, out, 'sine', f, t, vol, 0.9);
+  tone(ctx, out, 'sine', f * 2.76, t, vol * 0.35, 0.35);
+  tone(ctx, out, 'sine', f * 5.4, t, vol * 0.15, 0.12);
+}
+
+/** 탬버린: 찰랑거리는 금속 징글 (높은 대역 노이즈 + 짧은 고음 울림) */
+function jingle(ctx: BaseAudioContext, out: AudioNode, t: number, vol: number) {
+  noise(ctx, out, t, vol, 0.09, 'bandpass', 9500);
+  noise(ctx, out, t + 0.012, vol * 0.6, 0.07, 'bandpass', 7200);
+  for (const f of [5200, 6900]) tone(ctx, out, 'square', f, t, vol * 0.05, 0.05);
+}
+
 function kick(ctx: BaseAudioContext, out: AudioNode, t: number) {
   const o = ctx.createOscillator();
   const g = ctx.createGain();
@@ -226,13 +241,21 @@ function scheduleBar(ctx: BaseAudioContext, out: AudioNode, t: number) {
       if (i === 2 || i === 6) noise(ctx, out, at, 0.22, 0.12, 'bandpass', 1800);
       noise(ctx, out, at, i % 2 ? 0.09 : 0.05, 0.04, 'highpass', 7000);
       noise(ctx, out, at + STEP / 2, 0.035, 0.03, 'highpass', 8000); // 16분 셰이커로 들썩임
+      if (i % 2 === 1) jingle(ctx, out, at, i === 3 || i === 7 ? 0.12 : 0.07); // 엇박 탬버린
     } else if (i % 2 === 1) {
       noise(ctx, out, at, 0.05, 0.05, 'highpass', 6000);
     }
   }
   if (melodyOn) {
     for (const n of phrase[pos % 4]) marimba(ctx, out, n.note, t + n.step * STEP, n.len * STEP);
+    // 반복되는 뒤 4마디에선 철금이 센박 음을 한 옥타브 위에서 겹쳐 반짝이게
+    if (bar % 8 >= 4) for (const n of phrase[pos % 4]) if (n.step % 2 === 0) glock(ctx, out, n.note + 12, t + n.step * STEP);
+  } else {
+    // 시작 2마디: 철금이 화음을 굴려 올라가며 문을 연다
+    chord.tones.forEach((n, k) => glock(ctx, out, n + 12, t + (k * 2 + 1) * STEP, 0.09));
   }
+  // 쉬는 구간에도 철금 화음 굴림으로 반짝임을 남긴다
+  if (rest) chord.tones.forEach((n, k) => glock(ctx, out, n + 24, t + (4 + k) * STEP, 0.05));
   bar++;
 }
 
