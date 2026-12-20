@@ -38,6 +38,10 @@ export interface PlayerInfo {
   timer?: string;
   /** 10초 이하: 빨갛게 */
   urgent?: boolean;
+  /** AI 캐릭터 얼굴 (이모지) */
+  avatar?: string;
+  /** 말풍선 한마디 */
+  say?: string;
 }
 
 /** 대국 화면의 플레이어 표시줄 (상대는 판 위, 나는 판 아래) */
@@ -45,7 +49,7 @@ function PlayerBar({ p, thinking }: { p: PlayerInfo; thinking?: boolean }) {
   return (
     <div className={`player-bar ${p.active ? 'active' : ''}`}>
       <span className={`player-stone ${p.color}`} aria-hidden="true">
-        {p.isAi ? '🤖' : ''}
+        {p.isAi ? (p.avatar ?? '🤖') : ''}
       </span>
       <div className="player-text">
         <div className="player-name">{p.name}</div>
@@ -54,6 +58,11 @@ function PlayerBar({ p, thinking }: { p: PlayerInfo; thinking?: boolean }) {
       </div>
       {p.score !== undefined && <div className="player-score">{p.score}</div>}
       {p.active && <div className="player-turn">{thinking ? '생각 중…' : '차례'}</div>}
+      {p.say && (
+        <div className="say-bubble" key={p.say} role="status">
+          {p.say}
+        </div>
+      )}
     </div>
   );
 }

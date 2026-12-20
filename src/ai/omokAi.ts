@@ -1,6 +1,7 @@
 import type { Cell, Point, Stone } from '../engine/common/types';
 import { LINE_DIRECTIONS, opponent } from '../engine/common/types';
-import { isLegalOmokMove, type OmokState } from '../engine/omok/omok';
+import { isLegalOmokMove, playOmok, type OmokState } from '../engine/omok/omok';
+import { findVcf } from '../engine/omok/vcf';
 import { type AiLevel, type Rng, makeRng } from './random';
 
 /**
@@ -10,6 +11,7 @@ import { type AiLevel, type Rng, makeRng } from './random';
  *   (5칸 창 안에 상대 돌이 없을 때만 셈. 열린 3·4는 여러 창에 걸쳐 자연히 높은 점수가 된다)
  * - 우선순위: 내 5목 > 상대 5목 막기 > 내 열린 4 > 상대 4 막기 > 점수
  * - 고급 이상: 상위 후보에 대해 상대의 최선 응수까지 한 번 더 읽는다
+ * - 고급 이상: 4로 몰아 이기는 수순(VCF)을 찾아 두고, 상대의 VCF 첫 수 자리는 먼저 막는다
  */
 
 interface LevelConfig {
@@ -21,14 +23,16 @@ interface LevelConfig {
   lookahead: number;
   /** 급한 수(5목·4 막기)를 놓칠 확률 */
   miss: number;
+  /** 4로 몰아 이기기(VCF)를 몇 수까지 읽을지 (0이면 안 읽음). 상대의 VCF도 같은 깊이로 막는다 */
+  vcf: number;
 }
 
 const LEVELS: Record<AiLevel, LevelConfig> = {
-  1: { defense: 0.4, noise: 0.9, lookahead: 0, miss: 0.5 },
-  2: { defense: 0.7, noise: 0.5, lookahead: 0, miss: 0.2 },
-  3: { defense: 0.9, noise: 0.2, lookahead: 0, miss: 0.03 },
-  4: { defense: 1.0, noise: 0.05, lookahead: 6, miss: 0 },
-  5: { defense: 1.1, noise: 0, lookahead: 12, miss: 0 },
+  1: { defense: 0.4, noise: 0.9, lookahead: 0, miss: 0.5, vcf: 0 },
+  2: { defense: 0.7, noise: 0.5, lookahead: 0, miss: 0.2, vcf: 0 },
+  3: { defense: 0.9, noise: 0.2, lookahead: 0, miss: 0.03, vcf: 0 },
+  4: { defense: 1.0, noise: 0.05, lookahead: 6, miss: 0, vcf: 3 },
+  5: { defense: 1.1, noise: 0, lookahead: 12, miss: 0, vcf: 5 },
 };
 
 /** 5칸 창 안의 내 돌 개수별 점수 */
@@ -134,6 +138,21 @@ export function chooseOmokMove(state: OmokState, level: AiLevel, rng: Rng = make
   if (win) return win.p;
   const block = urgent((s) => s.defend >= FIVE);
   if (block) return block.p;
+
+  if (cfg.vcf > 0) {
+    const mine = findVcf(state, cfg.vcf);
+    if (mine) return mine;
+    // 상대에게 4로 몰아 이기는 수순이 있으면, 두고 나서 그 수순이 사라지는 자리 중 점수가 높은 곳
+    const theirs = findVcf({ ...state, turn: opponent(me) }, cfg.vcf);
+    if (theirs) {
+      const tries = [theirs, ...list.slice(0, 12).map((s) => s.p)];
+      for (const p of tries) {
+        if (!isLegalOmokMove(state, p)) continue;
+        const after = playOmok(state, p);
+        if (!findVcf(after, cfg.vcf, { left: 1500 })) return p;
+      }
+    }
+  }
 
   if (cfg.lookahead > 0) {
     // 상위 후보마다 상대의 최선 응수 점수를 빼서 다시 고른다

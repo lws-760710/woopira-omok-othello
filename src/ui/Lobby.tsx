@@ -64,7 +64,7 @@ export function Lobby(props: {
             <small>오목 &amp; 리버시</small>
           </span>
         </div>
-        <SoundButtons key={String(welcome)} />
+        <SoundButtons key={String(welcome)} textSizeButton />
       </header>
 
       <main className="lobby">

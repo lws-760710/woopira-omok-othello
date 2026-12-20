@@ -96,3 +96,24 @@ export function addBonusHints(n: number, now = new Date(), s = store()) {
   w.bonus += n;
   write(HINT_KEY, w, s);
 }
+
+/** 글자 크기: 보통 18px · 크게 20px · 아주 크게 22px (판 그림은 그대로) */
+export type TextSize = 'normal' | 'large' | 'xlarge';
+export const TEXT_SIZES: { id: TextSize; label: string; px: number }[] = [
+  { id: 'normal', label: '보통', px: 18 },
+  { id: 'large', label: '크게', px: 20 },
+  { id: 'xlarge', label: '최대', px: 22 },
+];
+export function textSize(s = store()): TextSize {
+  const v = read<TextSize>('hbs.textSize', 'normal', s);
+  return TEXT_SIZES.some((t) => t.id === v) ? v : 'normal';
+}
+export function applyTextSize(size: TextSize = textSize()) {
+  if (typeof document === 'undefined') return;
+  const px = TEXT_SIZES.find((t) => t.id === size)?.px ?? 18;
+  document.documentElement.style.fontSize = `${px}px`;
+}
+export function setTextSize(size: TextSize, s = store()) {
+  write('hbs.textSize', size, s);
+  applyTextSize(size);
+}

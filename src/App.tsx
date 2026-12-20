@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { setSafeToUpdate } from './pwa';
 import { AI_LEVEL_NAMES, type AiLevel } from './ai/random';
+import { AI_CHARACTERS } from './ai/characters';
 import type { Point, Stone } from './engine/common/types';
 import { abandonSavedGame, type SavedGame } from './game/resume';
 import { OmokGame } from './game/OmokGame';
@@ -104,10 +105,16 @@ function Setup({ game, onBack, onStart }: { game: GameKind; onBack: () => void; 
           <div className="seg">
             {LEVELS.map((l) => (
               <button key={l} className={`btn seg-item ${l === level ? 'on' : ''}`} onClick={() => setLevel(l)} aria-pressed={l === level}>
+                <span className="lvl-face" aria-hidden="true">
+                  {AI_CHARACTERS[l].emoji}
+                </span>
                 {AI_LEVEL_NAMES[l]}
               </button>
             ))}
           </div>
+          <p className="hint setup-char">
+            {AI_CHARACTERS[level].emoji} <b>{AI_CHARACTERS[level].name}</b> · {AI_CHARACTERS[level].intro}
+          </p>
           <div className="label">내 돌</div>
           <div className="seg">
             {(['black', 'white'] as Stone[]).map((c) => (

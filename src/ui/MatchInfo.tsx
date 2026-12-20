@@ -1,4 +1,5 @@
 import { AI_LEVEL_NAMES, type AiLevel } from '../ai/random';
+import { AI_CHARACTERS } from '../ai/characters';
 import { loadNickname } from '../profile';
 import { LEVEL_CAP, MAX_STEP, WIN_POINTS, pointsToNext, rankName } from '../stats/rank';
 import { loadStats, totals, type GameKind, type Record3 } from '../stats/stats';
@@ -55,8 +56,12 @@ export function MatchInfo({ game, level, ranked }: { game: GameKind; level?: AiL
   return (
     <div className="match-info">
       <section>
-        <div className="mi-title">상대 · AI {AI_LEVEL_NAMES[level]}</div>
-        <p className="mi-note mi-desc">{AI_STRENGTH[level]} · {rankName(LEVEL_CAP[level])}까지 승급 가능</p>
+        <div className="mi-title">
+          상대 · {AI_CHARACTERS[level].emoji} {AI_CHARACTERS[level].name} <span className="mi-level">AI {AI_LEVEL_NAMES[level]}</span>
+        </div>
+        <p className="mi-note mi-desc">
+          {AI_CHARACTERS[level].intro} · {AI_STRENGTH[level]} · {rankName(LEVEL_CAP[level])}까지 승급 가능
+        </p>
         <Row label="상대 전적" value={vs.win + vs.lose + vs.draw ? `${recordText(vs)} · 승률 ${rate(vs)}` : '첫 대국'} />
       </section>
       <section>
