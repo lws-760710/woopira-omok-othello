@@ -3,13 +3,13 @@ import { audioContext } from './sound';
 /**
  * 배경음악: 음원 파일 없이 브라우저에서 실시간으로 만드는 경쾌한 캐주얼 게임 음악.
  * - 우리가 직접 만든 코드이므로 저작권·라이선스 문제가 없다 (외부 곡·녹음 사용 안 함)
- * - 112 BPM, C장조 C → Am → F → G 진행. 통통 튀는 베이스, 마림바 멜로디, 가벼운 박자 소리
+ * - 124 BPM, C장조 C → Am → F → G 진행. 통통 튀는 베이스, 마림바 멜로디, 가벼운 박자 소리
  * - 멜로디는 4마디 악구를 만들어 한 번 반복(귀에 붙게)한 뒤 새 악구로 넘어가 질리지 않게 한다
  * - 16마디마다 드럼이 빠지는 쉬는 구간이 있어 대국 중 집중을 덜 방해한다
  * - 작은 볼륨, 효과음과 따로 켜고 끌 수 있음. 화면을 떠나면 멈춘다
  */
 
-const BPM = 112;
+const BPM = 124;
 const BEAT = 60 / BPM;
 const STEP = BEAT / 2; // 8분음표
 const BAR = BEAT * 4;
@@ -26,11 +26,11 @@ const CHORDS = [
 const PENTA = [72, 74, 76, 79, 81, 84, 86, 88, 91];
 // 한 마디 리듬 모양 (8분음표 8칸 중 소리 나는 자리)
 const RHYTHMS = [
-  [0, 2, 3, 4, 6],
-  [0, 1, 2, 4, 5, 6],
-  [0, 3, 4, 6, 7],
-  [0, 2, 4, 5],
-  [1, 2, 3, 5, 6],
+  [0, 1, 2, 3, 4, 6],
+  [0, 1, 2, 4, 5, 6, 7],
+  [0, 2, 3, 4, 6, 7],
+  [0, 1, 3, 4, 5, 6],
+  [0, 2, 3, 5, 6, 7],
 ];
 
 const freq = (m: number) => 440 * Math.pow(2, (m - 69) / 12);
@@ -218,13 +218,14 @@ function scheduleBar(ctx: BaseAudioContext, out: AudioNode, t: number) {
     // 베이스: 근음 → 옥타브 위로 통통 (1, 2&, 3, 4&)
     if (i === 0 || i === 4) bass(ctx, out, chord.root, at);
     if (i === 3 || i === 7) bass(ctx, out, chord.root + 12, at);
-    if (i === 6 && !rest) bass(ctx, out, chord.root + 7, at);
+    if ((i === 6 || i === 1) && !rest) bass(ctx, out, chord.root + 7, at);
     // 엇박마다 짧은 화음
     if (i % 2 === 1) stab(ctx, out, chord.tones, at);
     if (!rest) {
       if (i === 0 || i === 4) kick(ctx, out, at);
       if (i === 2 || i === 6) noise(ctx, out, at, 0.22, 0.12, 'bandpass', 1800);
       noise(ctx, out, at, i % 2 ? 0.09 : 0.05, 0.04, 'highpass', 7000);
+      noise(ctx, out, at + STEP / 2, 0.035, 0.03, 'highpass', 8000); // 16분 셰이커로 들썩임
     } else if (i % 2 === 1) {
       noise(ctx, out, at, 0.05, 0.05, 'highpass', 6000);
     }
