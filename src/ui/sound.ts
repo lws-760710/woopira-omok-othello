@@ -70,6 +70,36 @@ function playStoneSample(ac: AudioContext, t: number): boolean {
 }
 
 /**
+ * 결과 창 징글 (승리: Kenney Music Jingles CC0, 패배: FluidR3 MIT 사운드폰트로 연주, AUDIO.md 참고)
+ * 첫 소리를 낼 때 미리 불러 두고, 못 불러오면 아래 합성음으로 대신한다.
+ */
+type Jingle = 'victory' | 'lose';
+const jingleBufs: Partial<Record<Jingle, AudioBuffer>> = {};
+const jingleLoading = new Set<Jingle>();
+function loadJingles(ac: AudioContext) {
+  for (const k of ['victory', 'lose'] as Jingle[]) {
+    if (jingleBufs[k] || jingleLoading.has(k)) continue;
+    jingleLoading.add(k);
+    fetch(`${import.meta.env.BASE_URL}sounds/${k === 'victory' ? 'win' : 'lose'}.mp3`)
+      .then((r) => r.arrayBuffer())
+      .then((b) => ac.decodeAudioData(b))
+      .then((buf) => (jingleBufs[k] = buf))
+      .catch(() => jingleLoading.delete(k));
+  }
+}
+function playJingle(ac: AudioContext, k: Jingle, t: number): boolean {
+  const buf = jingleBufs[k];
+  if (!buf) return false;
+  const src = ac.createBufferSource();
+  const g = ac.createGain();
+  src.buffer = buf;
+  g.gain.value = k === 'victory' ? 0.8 : 0.7;
+  src.connect(g).connect(ac.destination);
+  src.start(t);
+  return true;
+}
+
+/**
  * 바둑돌이 나무판에 '딱' 놓이는 소리 (직접 합성, 외부 음원 없음)
  * - 부딪히는 순간의 아주 짧은 잡음(딱)
  * - 단단한 돌이 내는 짧고 높은 울림
@@ -123,6 +153,7 @@ export function playSound(name: SoundName) {
     if (!ac) return;
     void ac.resume();
     loadStoneSample(ac);
+    loadJingles(ac);
     const now = ac.currentTime;
     const tone = (freq: number, start: number, dur: number, type: OscillatorType, vol: number) => {
       const o = ac.createOscillator();
@@ -162,13 +193,15 @@ export function playSound(name: SoundName) {
       tone(784, 0, 0.12, 'triangle', 0.3);
       tone(1047, 0.1, 0.2, 'triangle', 0.3);
     } else if (name === 'victory') {
-      // 결과 창: 빰빠밤~ 팡파르
+      if (playJingle(ac, 'victory', now)) return;
+      // 녹음을 못 불러왔을 때: 빰빠밤~ 합성 팡파르
       tone(523, 0, 0.16, 'triangle', 0.32);
       tone(659, 0.14, 0.16, 'triangle', 0.32);
       tone(784, 0.28, 0.16, 'triangle', 0.32);
       tone(1047, 0.42, 0.6, 'triangle', 0.35);
       tone(784, 0.42, 0.6, 'sine', 0.15);
     } else if (name === 'lose') {
+      if (playJingle(ac, 'lose', now)) return;
       tone(392, 0, 0.25, 'sine', 0.25);
       tone(330, 0.22, 0.25, 'sine', 0.25);
       tone(262, 0.44, 0.5, 'sine', 0.25);

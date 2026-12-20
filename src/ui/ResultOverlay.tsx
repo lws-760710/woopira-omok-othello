@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react';
 import { playSound } from './sound';
+import { duckMusic } from './music';
 
 export interface ResultInfo {
   tone: 'win' | 'lose' | 'draw';
@@ -35,6 +36,7 @@ export function ResultOverlay({
   useEffect(() => {
     const t = setTimeout(() => {
       setVisible(true);
+      duckMusic(result.tone === 'win' ? 2.2 : 2.7);
       playSound(result.tone === 'win' ? 'victory' : result.tone === 'lose' ? 'lose' : 'draw');
     }, 700);
     return () => clearTimeout(t);
