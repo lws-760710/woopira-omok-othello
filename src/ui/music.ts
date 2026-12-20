@@ -377,6 +377,16 @@ export function stopMusic() {
   if (ctx && master) master.gain.setTargetAtTime(0, ctx.currentTime, 0.4);
 }
 
+/** 결과 징글이 잘 들리게 배경음악을 잠깐 줄였다가 되돌린다 */
+export function duckMusic(seconds: number) {
+  const ctx = audioContext();
+  if (!ctx || !master || !timer) return;
+  const t = ctx.currentTime;
+  master.gain.cancelScheduledValues(t);
+  master.gain.setTargetAtTime(VOLUME * 0.2, t, 0.08);
+  master.gain.setTargetAtTime(VOLUME, t + seconds, 0.8);
+}
+
 /** 첫 터치에 시작, 다른 앱으로 가면 멈춤 */
 export function setupMusic() {
   if (typeof window === 'undefined') return;
