@@ -705,3 +705,43 @@ html { background: #2b1a0c; }
 .key-moment-title { font-weight: 800; font-size: 0.95em; color: #8a5a00; }
 .key-moment-text { margin-top: 4px; font-size: 0.92em; line-height: 1.45; color: #4a3b1a; word-break: keep-all; }
 .key-moment-btn { margin-top: 8px; width: 100%; }
+.result-mission { margin-top: 8px; padding: 6px 10px; border-radius: 10px; background: #e7f5ff; color: #1864ab; font-size: 0.88em; font-weight: 700; word-break: keep-all; }
+
+/* 로비: 오늘의 미션 */
+.missions { margin-top: 12px; background: #fffaf2; border-radius: 18px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(74, 44, 20, 0.08); }
+.missions-head { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; margin-bottom: 6px; }
+.missions-sub { font-size: 0.85rem; color: #7a6450; }
+.mission-row { display: flex; align-items: center; gap: 10px; padding: 7px 0; border-top: 1px dashed #ead9bf; }
+.mission-row:first-of-type { border-top: 0; }
+.mission-icon { width: 34px; height: 34px; border-radius: 10px; background: #f3e4cc; display: grid; place-items: center; flex: none; }
+.mission-body { flex: 1; min-width: 0; }
+.mission-text { font-weight: 700; font-size: 0.95rem; word-break: keep-all; }
+.mission-bar { margin-top: 5px; height: 7px; border-radius: 99px; background: #eadcc6; overflow: hidden; }
+.mission-bar span { display: block; height: 100%; background: linear-gradient(90deg, #f0b429, #e8590c); border-radius: 99px; transition: width 0.4s; }
+.mission-row.claimed .mission-bar span { background: #69db7c; }
+.mission-row.claimed .mission-text { color: #8c7a66; }
+.mission-state { font-weight: 800; color: #8c6a44; min-width: 56px; text-align: right; }
+.mission-state.done { color: #2f7d4f; }
+.mission-claim { padding: 6px 12px; white-space: nowrap; animation: mission-pulse 1.4s ease-in-out infinite; }
+@keyframes mission-pulse { 50% { transform: scale(1.06); } }
+@media (prefers-reduced-motion: reduce) { .mission-claim { animation: none; } }
+.mission-flash { margin-top: 6px; text-align: center; font-weight: 700; color: #2f7d4f; }
+.lobby-wide .missions { margin-top: 14px; }
+
+/* 묘수: 연속 기록 · 지난 묘수 모음 */
+.puzzle-meta { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; }
+.puzzle-streak { font-weight: 800; color: #d9480f; white-space: nowrap; }
+.puzzle-archive-btn { padding: 6px 12px; white-space: nowrap; }
+.puzzle-archive { max-width: 760px; margin: 0 auto; width: 100%; box-sizing: border-box; padding: 14px; display: flex; flex-direction: column; gap: 12px; }
+.archive-head { display: flex; flex-direction: column; gap: 4px; background: #fffaf2; border-radius: 16px; padding: 12px 14px; box-shadow: 0 2px 10px rgba(74, 44, 20, 0.08); color: #4a2c14; }
+.archive-head b { font-size: 1.15rem; }
+.archive-head span { font-size: 0.88rem; color: #7a6450; word-break: keep-all; }
+.archive-head .puzzle-streak { font-size: 0.95rem; color: #d9480f; }
+.archive-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 10px; }
+.archive-day { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; padding: 12px 14px; border-radius: 14px; border: 0; background: #fffaf2; box-shadow: 0 2px 8px rgba(74, 44, 20, 0.08); font: inherit; color: #4a2c14; cursor: pointer; text-align: left; }
+.archive-day:hover { background: #fff3d6; }
+.archive-date { font-weight: 700; }
+.archive-marks { display: flex; gap: 5px; }
+.archive-marks i { width: 14px; height: 14px; border-radius: 50%; background: #e6d6bd; }
+.archive-marks i.on { background: #2f9e44; }
+.puzzle-streak.small { font-size: 0.8rem; }

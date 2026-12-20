@@ -7,7 +7,8 @@ import { playSound } from '../ui/sound';
 import type { Point } from '../engine/common/types';
 import { checkOmokMove, isDoubleThree, playOmok, type OmokState } from '../engine/omok/omok';
 import { addBonusHints, confirmMoveOn } from '../prefs';
-import { loadDailyPuzzles, markSolved, PUZZLE_REWARD_HINTS } from './daily';
+import { archiveList, ARCHIVE_DAYS, loadDailyPuzzles, loadPuzzlesFor, markArchiveSolved, markSolved, puzzleStreak, PUZZLE_REWARD_HINTS } from './daily';
+import { reportMission } from '../daily/missions';
 import { candidates, defenderReply, isWinningMove, PUZZLE_NAMES, puzzleState, type OmokPuzzle, type PuzzleLevel } from './omokPuzzle';
 
 const GOAL: Record<PuzzleLevel, string> = {
@@ -18,13 +19,24 @@ const GOAL: Record<PuzzleLevel, string> = {
 /** 이만큼 틀리면 '정답 보기'를 열어 준다 */
 const TRIES_BEFORE_ANSWER = 2;
 
-/** 오늘의 묘수: 하루 3문제 (쉬움·보통·어려움) */
+const WEEKDAYS = ['일', '월', '화', '수', '목', '금', '토'];
+const dateLabel = (d: Date) => `${d.getMonth() + 1}월 ${d.getDate()}일 (${WEEKDAYS[d.getDay()]})`;
+
+/** 오늘의 묘수: 하루 3문제 (쉬움·보통·어려움). 지난 묘수 모음에서 지난 날 문제도 풀 수 있다 */
 export function PuzzleScreen({ onBack }: { onBack: () => void }) {
+  // null = 오늘 문제
+  const [day, setDay] = useState<{ key: string; date: Date } | null>(null);
+  const [listOpen, setListOpen] = useState(false);
   const [data, setData] = useState<{ puzzles: OmokPuzzle[]; solved: boolean[] } | null>(null);
   const [level, setLevel] = useState<PuzzleLevel>(1);
+  const [streak, setStreak] = useState(() => puzzleStreak());
   useEffect(() => {
     let alive = true;
-    void loadDailyPuzzles().then((d) => {
+    setData(null);
+    const load = day
+      ? loadPuzzlesFor(day.key).then((puzzles) => ({ puzzles, solved: archiveList().find((a) => a.day === day.key)?.solved ?? [false, false, false] }))
+      : loadDailyPuzzles();
+    void load.then((d) => {
       if (!alive) return;
       setData(d);
       // 안 푼 첫 문제부터
@@ -34,39 +46,68 @@ export function PuzzleScreen({ onBack }: { onBack: () => void }) {
     return () => {
       alive = false;
     };
-  }, []);
+  }, [day]);
 
   const layout = useLayoutMode();
-  const today = new Date();
-  const chip = `${today.getMonth() + 1}월 ${today.getDate()}일`;
+  const chip = day ? `지난 묘수 · ${dateLabel(day.date)}` : dateLabel(new Date());
   return (
     <div className={`screen puzzle-screen game-screen layout-${layout}`}>
-      <ScreenBar title="오늘의 묘수" chip={chip} onHome={onBack} />
-      {!data ? (
+      <ScreenBar title={day ? '묘수 모음' : '오늘의 묘수'} chip={chip} onHome={onBack} />
+      {listOpen ? (
+        <ArchiveList
+          streak={streak}
+          onPick={(key, date) => {
+            setListOpen(false);
+            setDay({ key, date });
+          }}
+          onToday={() => {
+            setListOpen(false);
+            setDay(null);
+          }}
+        />
+      ) : !data ? (
         <main className="menu">
-          <p className="puzzle-loading">오늘 문제를 만드는 중…</p>
+          <p className="puzzle-loading">{day ? '그날 문제를 불러오는 중…' : '오늘 문제를 만드는 중…'}</p>
         </main>
       ) : (
         <PuzzleBoard
-          key={level}
+          key={`${day?.key ?? 'today'}-${level}`}
+          archive={!!day}
           tabs={
-            <div className="puzzle-tabs" role="tablist">
-              {([1, 2, 3] as const).map((l) => (
-                <button key={l} role="tab" aria-selected={l === level} className={`btn seg-item ${l === level ? 'on' : ''}`} onClick={() => setLevel(l)}>
-                  {data.solved[l - 1] ? '✅ ' : ''}
-                  {PUZZLE_NAMES[l]}
+            <>
+              <div className="puzzle-meta">
+                <span className="puzzle-streak" title="그날 문제를 하루 하나 이상 푼 날이 이어진 수">
+                  🔥 묘수 {streak}일 연속
+                </span>
+                <button className="btn soft puzzle-archive-btn" onClick={() => setListOpen(true)}>
+                  📚 지난 묘수
                 </button>
-              ))}
-            </div>
+              </div>
+              <div className="puzzle-tabs" role="tablist">
+                {([1, 2, 3] as const).map((l) => (
+                  <button key={l} role="tab" aria-selected={l === level} className={`btn seg-item ${l === level ? 'on' : ''}`} onClick={() => setLevel(l)}>
+                    {data.solved[l - 1] ? '✅ ' : ''}
+                    {PUZZLE_NAMES[l]}
+                  </button>
+                ))}
+              </div>
+            </>
           }
           puzzle={data.puzzles[level - 1]}
           solvedBefore={data.solved[level - 1]}
           onSolved={(rewardable) => {
+            setData({ ...data, solved: data.solved.map((v, i) => v || i === level - 1) });
+            if (day) {
+              // 지난 문제: 모음에 푼 표시만 (힌트·연속 기록은 그날 푼 문제만)
+              markArchiveSolved(day.key, data.puzzles[level - 1].level);
+              return false;
+            }
             // 정답을 보고 푼 문제도 푼 것으로 치지만, 힌트 보상은 스스로 푼 경우만
             const first = markSolved(data.puzzles[level - 1].level);
+            if (first) reportMission({ type: 'puzzle' });
             const reward = first && rewardable;
             if (reward) addBonusHints(PUZZLE_REWARD_HINTS);
-            setData({ ...data, solved: data.solved.map((v, i) => v || i === level - 1) });
+            setStreak(puzzleStreak());
             return reward;
           }}
           onNext={level < 3 ? () => setLevel((level + 1) as PuzzleLevel) : undefined}
@@ -76,7 +117,36 @@ export function PuzzleScreen({ onBack }: { onBack: () => void }) {
   );
 }
 
-function PuzzleBoard(props: { tabs: ReactNode; puzzle: OmokPuzzle; solvedBefore: boolean; onSolved: (rewardable: boolean) => boolean; onNext?: () => void }) {
+/** 지난 묘수 모음: 어제부터 2주치, 날마다 푼 문제 표시 */
+function ArchiveList({ streak, onPick, onToday }: { streak: number; onPick: (day: string, date: Date) => void; onToday: () => void }) {
+  const list = archiveList();
+  return (
+    <main className="menu puzzle-archive">
+      <div className="archive-head">
+        <b>📚 지난 묘수 모음</b>
+        <span>최근 {ARCHIVE_DAYS}일 · 지난 문제는 연습용이라 힌트 보상은 없어요</span>
+        <span className="puzzle-streak">🔥 묘수 {streak}일 연속</span>
+      </div>
+      <button className="btn primary archive-today" onClick={onToday}>
+        🧩 오늘의 묘수로
+      </button>
+      <div className="archive-grid">
+        {list.map((a) => (
+          <button key={a.day} className="archive-day" onClick={() => onPick(a.day, a.date)}>
+            <span className="archive-date">{dateLabel(a.date)}</span>
+            <span className="archive-marks" aria-label={`${a.solved.filter(Boolean).length}/3 풂`}>
+              {a.solved.map((v, i) => (
+                <i key={i} className={v ? 'on' : ''} />
+              ))}
+            </span>
+          </button>
+        ))}
+      </div>
+    </main>
+  );
+}
+
+function PuzzleBoard(props: { archive?: boolean; tabs: ReactNode; puzzle: OmokPuzzle; solvedBefore: boolean; onSolved: (rewardable: boolean) => boolean; onNext?: () => void }) {
   const start = useMemo(() => puzzleState(props.puzzle), [props.puzzle]);
   const me = start.turn;
   const [state, setState] = useState<OmokState>(start);
@@ -153,7 +223,7 @@ function PuzzleBoard(props: { tabs: ReactNode; puzzle: OmokPuzzle; solvedBefore:
           <b>{stoneName(me)} 차례</b> · {PUZZLE_NAMES[props.puzzle.level]}
           <div>{GOAL[props.puzzle.level]}</div>
           <div className="puzzle-reward">
-            {props.solvedBefore ? '✅ 오늘 이미 푼 문제' : `스스로 풀면 💡 힌트 +${PUZZLE_REWARD_HINTS}`}
+            {props.solvedBefore ? (props.archive ? '✅ 이미 푼 문제' : '✅ 오늘 이미 푼 문제') : props.archive ? '지난 문제 · 연습용' : `스스로 풀면 💡 힌트 +${PUZZLE_REWARD_HINTS}`}
           </div>
         </div>
       </div>

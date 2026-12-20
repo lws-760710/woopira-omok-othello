@@ -117,7 +117,7 @@ export function ReversiGame({ onBack, onSwitch, config, resume }: { onBack: () =
   const levelName = ai ? AI_CHARACTERS[ai.level].name : '';
   const scoreText = `흑 ${black} : 백 ${white}`;
   const outcome = r.kind === 'playing' ? null : r.kind === 'draw' ? 'draw' : ai && r.winner === ai.color ? 'lose' : 'win';
-  const { change: rankChange, justFinishedPractice } = useRecordResult('reversi', config, outcome, gameId);
+  const { change: rankChange, justFinishedPractice, missions: missionsDone } = useRecordResult('reversi', config, outcome, gameId);
   const speech = useAiSpeech(ai?.level, outcome, gameId);
   const myColor = ai ? other(ai.color) : 'black';
   // AI에게 진 판: 결정적 한 수 찾기
@@ -146,6 +146,8 @@ export function ReversiGame({ onBack, onSwitch, config, resume }: { onBack: () =
           }
         : undefined,
     };
+
+  if (baseResult && missionsDone.length) baseResult.mission = `🎯 미션 완료: ${missionsDone.map((m) => m.text).join(', ')} · 로비에서 보상 받기`;
 
   const result: ResultInfo | null =
     baseResult && justFinishedPractice

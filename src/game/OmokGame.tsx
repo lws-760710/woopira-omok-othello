@@ -107,7 +107,7 @@ export function OmokGame({ onBack, onSwitch, config, resume }: { onBack: () => v
 
   const levelName = ai ? AI_CHARACTERS[ai.level].name : '';
   const outcome = r.kind === 'playing' ? null : r.kind === 'draw' ? 'draw' : ai && r.winner === ai.color ? 'lose' : 'win';
-  const { change: rankChange, justFinishedPractice } = useRecordResult('omok', config, outcome, gameId);
+  const { change: rankChange, justFinishedPractice, missions: missionsDone } = useRecordResult('omok', config, outcome, gameId);
   const speech = useAiSpeech(ai?.level, outcome, gameId);
   const myColor = ai ? other(ai.color) : 'black';
   // AI에게 진 판: 결정적 한 수 찾기
@@ -137,6 +137,8 @@ export function OmokGame({ onBack, onSwitch, config, resume }: { onBack: () => v
     };
   // 5목 완성 연출을 먼저 보여 주고 결과 창을 띄운다
   if (baseResult && r.kind === 'win' && r.line.length) baseResult.delayMs = 1700;
+
+  if (baseResult && missionsDone.length) baseResult.mission = `🎯 미션 완료: ${missionsDone.map((m) => m.text).join(', ')} · 로비에서 보상 받기`;
 
   const result: ResultInfo | null =
     baseResult && justFinishedPractice

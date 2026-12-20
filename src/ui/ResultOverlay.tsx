@@ -8,6 +8,8 @@ export interface ResultInfo {
   subtitle?: string;
   /** 승급 같은 추가 알림 */
   badge?: string;
+  /** 이 판으로 다 채운 일일 미션 알림 */
+  mission?: string;
   /** 진 판의 결정적 한 수 (text가 null이면 찾는 중) */
   keyMoment?: { text: string | null; onShow?: () => void };
   /** 결과 창을 띄우기 전 기다리는 시간 (5목 완성 연출을 먼저 보여 줄 때 길게) */
@@ -87,6 +89,7 @@ export function ResultOverlay({
         <div className="result-title">{result.title}</div>
         {result.subtitle && <div className="result-sub">{result.subtitle}</div>}
         {result.badge && <div className="result-badge">{result.badge}</div>}
+        {result.mission && <div className="result-mission">{result.mission}</div>}
         {result.keyMoment && (
           <div className="key-moment">
             <div className="key-moment-title">💡 결정적 한 수</div>
