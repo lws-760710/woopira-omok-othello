@@ -35,6 +35,41 @@ export function isMuted() {
 }
 
 /**
+ * 실제 녹음한 착수음 (public/sounds/stone.mp3, 0.5초 간격으로 12번 놓은 소리)
+ * 출처: Freesound CC0 녹음을 masame 프로젝트(MIT)가 자르고 다듬은 파일. AUDIO.md 참고.
+ * 처음 소리를 낼 때 불러오고, 그 전까지는 아래 합성음을 쓴다.
+ */
+const STONE_HITS = 12;
+const STONE_GAP = 0.5;
+let stoneBuf: AudioBuffer | null = null;
+let stoneLoading = false;
+let lastHit = -1;
+function loadStoneSample(ac: AudioContext) {
+  if (stoneBuf || stoneLoading) return;
+  stoneLoading = true;
+  fetch(`${import.meta.env.BASE_URL}sounds/stone.mp3`)
+    .then((r) => r.arrayBuffer())
+    .then((b) => ac.decodeAudioData(b))
+    .then((buf) => (stoneBuf = buf))
+    .catch(() => (stoneLoading = false));
+}
+function playStoneSample(ac: AudioContext, t: number): boolean {
+  if (!stoneBuf) return false;
+  // 바로 전과 다른 녹음을 골라 같은 소리가 연달아 나지 않게
+  let k = Math.floor(Math.random() * STONE_HITS);
+  if (k === lastHit) k = (k + 1) % STONE_HITS;
+  lastHit = k;
+  const src = ac.createBufferSource();
+  const g = ac.createGain();
+  src.buffer = stoneBuf;
+  src.playbackRate.value = 0.97 + Math.random() * 0.06;
+  g.gain.value = 0.9;
+  src.connect(g).connect(ac.destination);
+  src.start(t, k * STONE_GAP, STONE_GAP - 0.02);
+  return true;
+}
+
+/**
  * 바둑돌이 나무판에 '딱' 놓이는 소리 (직접 합성, 외부 음원 없음)
  * - 부딪히는 순간의 아주 짧은 잡음(딱)
  * - 단단한 돌이 내는 짧고 높은 울림
@@ -87,6 +122,7 @@ export function playSound(name: SoundName) {
     const ac = audioContext();
     if (!ac) return;
     void ac.resume();
+    loadStoneSample(ac);
     const now = ac.currentTime;
     const tone = (freq: number, start: number, dur: number, type: OscillatorType, vol: number) => {
       const o = ac.createOscillator();
@@ -100,7 +136,9 @@ export function playSound(name: SoundName) {
       o.stop(now + start + dur);
     };
     if (name === 'tick') tone(1200, 0, 0.05, 'square', 0.06);
-    else if (name === 'place') stoneClack(ac, ac.destination, now, 0.55);
+    else if (name === 'place') {
+      if (!playStoneSample(ac, now)) stoneClack(ac, ac.destination, now, 0.55);
+    }
     else if (name === 'flip') {
       // 디스크가 뒤집혀 판에 '딱' 닿는 소리: 아주 짧은 잡음 + 높은 톡
       const len = Math.floor(ac.sampleRate * 0.03);
