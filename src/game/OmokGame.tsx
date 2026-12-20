@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { AI_LEVEL_NAMES, withObjectParticle } from '../ai/random';
 import type { Point } from '../engine/common/types';
 import { checkOmokMove, createOmok, isDoubleThree, playOmok, undoOmok, type OmokState } from '../engine/omok/omok';
@@ -8,6 +8,7 @@ import type { ResultInfo } from '../ui/ResultOverlay';
 import { playSound } from '../ui/sound';
 import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
+import { clearSavedGame, replayOmok, saveGame } from './resume';
 import { useHintButton } from './useHintButton';
 import { useRecordResult } from './useRecordResult';
 import { useMoveTimer } from './useMoveTimer';
@@ -21,8 +22,8 @@ import { MatchInfo } from '../ui/MatchInfo';
 import { opponent as other } from '../engine/common/types';
 
 /** 오목: AI 대전 또는 로컬 2인 대전 */
-export function OmokGame({ onBack, config }: { onBack: () => void; config: MatchConfig }) {
-  const [state, setState] = useState(() => createOmok({}, config.boardSize ?? 19));
+export function OmokGame({ onBack, config, resume }: { onBack: () => void; config: MatchConfig; resume?: Point[] }) {
+  const [state, setState] = useState(() => (resume ? replayOmok(resume, {}, config.boardSize ?? 19) : createOmok({}, config.boardSize ?? 19)));
   const [message, setMessage] = useState<string | null>(null);
   const [confirmOn, setConfirmOn] = useState(confirmMoveOn);
   const ai = config.ai;
@@ -32,6 +33,8 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
   // 시간패·기권으로 끝난 판: 진 쪽 색 (resigned면 기권)
   const [timeoutLoser, setTimeoutLoser] = useState<Stone | null>(null);
   const [resigned, setResigned] = useState(false);
+  // 끝난 판 복기: 몇 번째 수까지 보여 줄지
+  const [reviewAt, setReviewAt] = useState<number | null>(null);
   const playing = state.result.kind === 'playing' && !timeoutLoser;
   const aiTurn = !!ai && playing && state.turn === ai.color;
   const timer = useMoveTimer(ranked, playing && !aiTurn, state.moves.length, gameId, () => {
@@ -144,8 +147,15 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
     };
   };
   const players = { top: playerOf(other(myColor)), bottom: playerOf(myColor) };
+  const reviewing = reviewAt !== null && reviewAt < state.moves.length;
+  const shown = useMemo(() => (reviewing ? replayOmok(state.moves.slice(0, reviewAt!), state.rules, state.size) : state), [reviewing, reviewAt, state]);
   // 내가 한 수라도 두었고 아직 안 끝난 판
   const inProgress = playing && state.moves.length > (ai && ai.color === 'black' ? 1 : 0);
+  // 두는 중인 판은 수마다 기기에 저장 (앱이 꺼져도 로비에서 이어 두기)
+  useEffect(() => {
+    if (inProgress) saveGame({ game: 'omok', config, moves: [...state.moves], rules: state.rules });
+    else clearSavedGame();
+  }, [state, inProgress, config]);
 
   return (
     <GameLayout
@@ -171,8 +181,11 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
       onAbandon={() => {
         // 정규 대국을 중간에 그만두면 패배로 기록 (급수 부풀리기 방지)
         if (ranked && ai && inProgress) recordAiGame('omok', ai.level, 'lose');
+        clearSavedGame();
       }}
+      review={playing ? undefined : { at: reviewAt, total: state.moves.length, set: setReviewAt }}
       onRestart={() => {
+        setReviewAt(null);
         setGameId((g) => g + 1);
         setTimeoutLoser(null);
         setResigned(false);
@@ -182,12 +195,12 @@ export function OmokGame({ onBack, config }: { onBack: () => void; config: Match
       board={
         <BoardCanvas
           size={state.size}
-          board={state.board}
+          board={shown.board}
           mode="intersection"
-          lastMove={state.moves.at(-1)}
-          forbidden={forbidden}
-          highlight={r.kind === 'win' ? r.line : undefined}
-          disabled={!playing || aiTurn}
+          lastMove={shown.moves.at(-1)}
+          forbidden={reviewing ? [] : forbidden}
+          highlight={r.kind === 'win' && !reviewing ? r.line : undefined}
+          disabled={!playing || aiTurn || reviewing}
           onPlay={onPlay}
           confirmMove={confirmOn}
           ghostColor={playing && !aiTurn ? state.turn : undefined}

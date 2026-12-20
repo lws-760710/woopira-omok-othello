@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react';
+import { PUZZLE_REWARD_HINTS, solvedToday } from '../puzzle/daily';
+import { abandonSavedGame, loadSavedGame, savedSummary, type SavedGame } from '../game/resume';
 import { aiConfigFrom, describeSetup, loadSetup, type GameKind } from '../game/setupStore';
 import type { MatchConfig } from '../game/types';
 import { hasProfile, loadNickname, saveNickname } from '../profile';
@@ -26,8 +28,11 @@ export function Lobby(props: {
   onPlay: (game: GameKind, config: MatchConfig) => void;
   onSetup: (game: GameKind) => void;
   onMyInfo: () => void;
+  onResume: (g: SavedGame) => void;
+  onPuzzle: () => void;
 }) {
   const stats = loadStats();
+  const [saved, setSaved] = useState(loadSavedGame);
   const [welcome, setWelcome] = useState(!hasProfile());
   const [attend, setAttend] = useState(loadAttendance());
   const [stampToast, setStampToast] = useState<CheckInResult | null>(null);
@@ -65,9 +70,20 @@ export function Lobby(props: {
       <main className="lobby">
         <ProfileBar key={String(welcome)} stats={stats} streak={currentStreak(attend)} onMyInfo={props.onMyInfo} />
 
+        {saved && (
+          <ResumeCard
+            g={saved}
+            onResume={() => props.onResume(saved)}
+            onDrop={() => {
+              abandonSavedGame();
+              setSaved(null);
+            }}
+          />
+        )}
+
         <section className="lobby-games" aria-label="게임 선택">
           {GAMES.map((g) => (
-            <GameCard key={g.kind} kind={g.kind} name={g.name} desc={g.desc} g={stats[g.kind]} {...props} />
+            <GameCard key={g.kind} kind={g.kind} name={g.name} desc={g.desc} g={stats[g.kind]} onPlay={props.onPlay} onSetup={props.onSetup} />
           ))}
         </section>
 
@@ -82,15 +98,16 @@ export function Lobby(props: {
                 <p>연습 대국에서 막힐 때 · 매일 {FREE_HINTS_PER_DAY}개 무료</p>
               </div>
             </div>
-            <div className="today-tile soon">
+            <button className="today-tile puzzle-tile" onClick={props.onPuzzle}>
               <div className="tile-icon" aria-hidden="true">🧩</div>
               <div className="tile-body">
                 <div className="tile-title">
-                  오늘의 묘수 · 랭킹 <span className="soon-badge">준비 중</span>
+                  오늘의 묘수 <span className="puzzle-count">{solvedToday()}/3</span>
                 </div>
-                <p>매일 새 오목 문제와 전체 순위</p>
+                <p>{solvedToday() >= 3 ? '오늘 문제를 다 풀었어요! 내일 또 만나요' : `매일 새 오목 문제 3개 · 풀면 힌트 +${PUZZLE_REWARD_HINTS}`}</p>
               </div>
-            </div>
+              <span className="tile-go" aria-hidden="true">›</span>
+            </button>
           </div>
         </section>
 
@@ -307,5 +324,44 @@ function Welcome({ onDone }: { onDone: (name: string) => void }) {
         </div>
       </form>
     </div>
+  );
+}
+
+/** 두다 만 판 이어 두기 카드 */
+function ResumeCard({ g, onResume, onDrop }: { g: SavedGame; onResume: () => void; onDrop: () => void }) {
+  const [asking, setAsking] = useState(false);
+  const ranked = !!g.config.ai && g.config.ranked !== false;
+  return (
+    <section className="resume-card" aria-label="두던 판">
+      <div className="resume-icon" aria-hidden="true">
+        ⏸
+      </div>
+      <div className="resume-body">
+        <div className="resume-title">두던 판이 있어요</div>
+        <div className="resume-sub">
+          {savedSummary(g)}
+          {ranked ? ' · 새 판을 시작하면 진 판으로 기록돼요' : ''}
+        </div>
+      </div>
+      {asking ? (
+        <div className="resume-actions">
+          <button className="btn danger" onClick={onDrop}>
+            {ranked ? '진 판으로 그만두기' : '그만두기'}
+          </button>
+          <button className="btn" onClick={() => setAsking(false)}>
+            취소
+          </button>
+        </div>
+      ) : (
+        <div className="resume-actions">
+          <button className="btn primary" onClick={onResume}>
+            ▶ 이어 두기
+          </button>
+          <button className="btn soft" onClick={() => setAsking(true)}>
+            그만두기
+          </button>
+        </div>
+      )}
+    </section>
   );
 }

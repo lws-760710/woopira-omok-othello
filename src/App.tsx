@@ -1,7 +1,8 @@
 import { useEffect, useState } from 'react';
 import { setSafeToUpdate } from './pwa';
 import { AI_LEVEL_NAMES, type AiLevel } from './ai/random';
-import type { Stone } from './engine/common/types';
+import type { Point, Stone } from './engine/common/types';
+import { abandonSavedGame, type SavedGame } from './game/resume';
 import { OmokGame } from './game/OmokGame';
 import { ReversiGame } from './game/ReversiGame';
 import type { MatchConfig } from './game/types';
@@ -9,8 +10,9 @@ import { aiConfigFrom, loadSetup, saveSetup, type GameKind } from './game/setupS
 import { Lobby } from './ui/Lobby';
 import { MyInfo } from './ui/MyInfo';
 import { ScreenBar } from './ui/ScreenBar';
+import { PuzzleScreen } from './puzzle/PuzzleScreen';
 import './app.css';
-type Screen = { name: 'menu' } | { name: 'me' } | { name: 'setup'; game: GameKind } | { name: 'play'; game: GameKind; config: MatchConfig };
+type Screen = { name: 'menu' } | { name: 'me' } | { name: 'puzzle' } | { name: 'setup'; game: GameKind } | { name: 'play'; game: GameKind; config: MatchConfig; resume?: Point[] };
 
 const GAME_NAMES: Record<GameKind, string> = { omok: '오목', reversi: '리버시' };
 const LEVELS: AiLevel[] = [1, 2, 3, 4, 5];
@@ -30,16 +32,26 @@ export default function App() {
 
 function Screens({ screen, setScreen }: { screen: Screen; setScreen: (s: Screen) => void }) {
   const menu = () => setScreen({ name: 'menu' });
-  const play = (game: GameKind, config: MatchConfig) => setScreen({ name: 'play', game, config });
+  const play = (game: GameKind, config: MatchConfig) => {
+    // 이어 두지 않은 정규 대국이 남아 있으면 진 판으로 정리하고 새 판 시작
+    abandonSavedGame();
+    setScreen({ name: 'play', game, config });
+  };
+  const resume = (g: SavedGame) => setScreen({ name: 'play', game: g.game, config: g.config, resume: g.moves });
 
   if (screen.name === 'play') {
-    return screen.game === 'omok' ? <OmokGame onBack={menu} config={screen.config} /> : <ReversiGame onBack={menu} config={screen.config} />;
+    return screen.game === 'omok' ? (
+      <OmokGame onBack={menu} config={screen.config} resume={screen.resume} />
+    ) : (
+      <ReversiGame onBack={menu} config={screen.config} resume={screen.resume} />
+    );
   }
   if (screen.name === 'me') return <MyInfo onBack={menu} />;
+  if (screen.name === 'puzzle') return <PuzzleScreen onBack={menu} />;
   if (screen.name === 'setup') {
     return <Setup game={screen.game} onBack={menu} onStart={(config) => play(screen.game, config)} />;
   }
-  return <Lobby onPlay={play} onSetup={(game) => setScreen({ name: 'setup', game })} onMyInfo={() => setScreen({ name: 'me' })} />;
+  return <Lobby onPlay={play} onResume={resume} onPuzzle={() => setScreen({ name: 'puzzle' })} onSetup={(game) => setScreen({ name: 'setup', game })} onMyInfo={() => setScreen({ name: 'me' })} />;
 }
 
 function Setup({ game, onBack, onStart }: { game: GameKind; onBack: () => void; onStart: (c: MatchConfig) => void }) {
