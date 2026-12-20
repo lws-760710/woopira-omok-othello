@@ -692,3 +692,16 @@ html { background: #2b1a0c; }
 .result-row.small .btn { padding: 8px; font-size: 0.95rem; }
 .result-card { word-break: keep-all; }
 .layout-wide .side-inner > * { flex-shrink: 0; }
+
+/* 결과 창: 결정적 한 수 */
+.key-moment {
+  margin: 10px 0 4px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  background: #fff8e1;
+  border: 1px solid #f2d27a;
+  text-align: left;
+}
+.key-moment-title { font-weight: 800; font-size: 0.95em; color: #8a5a00; }
+.key-moment-text { margin-top: 4px; font-size: 0.92em; line-height: 1.45; color: #4a3b1a; word-break: keep-all; }
+.key-moment-btn { margin-top: 8px; width: 100%; }

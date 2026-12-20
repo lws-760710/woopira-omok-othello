@@ -22,6 +22,8 @@ import { confirmMoveOn, setConfirmMove } from '../prefs';
 import type { PlayerInfo } from '../ui/GameLayout';
 import { MatchInfo } from '../ui/MatchInfo';
 import { opponent as other } from '../engine/common/types';
+import { KEY_MOMENT_TEXT } from '../ai/keyMoment';
+import { useKeyMoment } from './useKeyMoment';
 
 /** 오목: AI 대전 또는 로컬 2인 대전 */
 export function OmokGame({ onBack, onSwitch, config, resume }: { onBack: () => void; onSwitch?: () => void; config: MatchConfig; resume?: Point[] }) {
@@ -37,6 +39,8 @@ export function OmokGame({ onBack, onSwitch, config, resume }: { onBack: () => v
   const [resigned, setResigned] = useState(false);
   // 끝난 판 복기: 몇 번째 수까지 보여 줄지
   const [reviewAt, setReviewAt] = useState<number | null>(null);
+  // 결과 창에서 '그 장면 보기'를 눌렀는지
+  const [kmView, setKmView] = useState(false);
   const playing = state.result.kind === 'playing' && !timeoutLoser;
   const aiTurn = !!ai && playing && state.turn === ai.color;
   const timer = useMoveTimer(ranked, playing && !aiTurn, state.moves.length, gameId, () => {
@@ -105,6 +109,12 @@ export function OmokGame({ onBack, onSwitch, config, resume }: { onBack: () => v
   const outcome = r.kind === 'playing' ? null : r.kind === 'draw' ? 'draw' : ai && r.winner === ai.color ? 'lose' : 'win';
   const { change: rankChange, justFinishedPractice } = useRecordResult('omok', config, outcome, gameId);
   const speech = useAiSpeech(ai?.level, outcome, gameId);
+  const myColor = ai ? other(ai.color) : 'black';
+  // AI에게 진 판: 결정적 한 수 찾기
+  const lostToAi = !!ai && outcome === 'lose' && state.moves.length >= 6;
+  const keyMoment = useKeyMoment(lostToAi ? { analyze: 'omok', moves: [...state.moves], human: myColor, rules: state.rules, size: state.size } : null, gameId);
+  const km = keyMoment.km;
+  const kmShown = kmView && !!km && reviewAt === km.ply;
   const baseResult: ResultInfo | null =
     r.kind === 'win'
       ? ai
@@ -115,6 +125,18 @@ export function OmokGame({ onBack, onSwitch, config, resume }: { onBack: () => v
       : r.kind === 'draw'
         ? { tone: 'draw', title: '무승부', subtitle: '판이 가득 찼어요' }
         : null;
+  if (baseResult && lostToAi)
+    baseResult.keyMoment = {
+      text: keyMoment.loading ? null : km ? KEY_MOMENT_TEXT[km.kind] : '크게 실수한 수는 없었어요. 정말 아깝게 졌어요!',
+      onShow: km
+        ? () => {
+            setReviewAt(km.ply);
+            setKmView(true);
+          }
+        : undefined,
+    };
+  // 5목 완성 연출을 먼저 보여 주고 결과 창을 띄운다
+  if (baseResult && r.kind === 'win' && r.line.length) baseResult.delayMs = 1700;
 
   const result: ResultInfo | null =
     baseResult && justFinishedPractice
@@ -131,7 +153,6 @@ export function OmokGame({ onBack, onSwitch, config, resume }: { onBack: () => v
       : baseResult;
 
   // 위: 상대(AI 또는 2P의 백), 아래: 나(또는 2P의 흑)
-  const myColor = ai ? other(ai.color) : 'black';
   const playerOf = (c: 'black' | 'white'): PlayerInfo => {
     const isAi = !!ai && c === ai.color;
     return {
@@ -167,7 +188,7 @@ export function OmokGame({ onBack, onSwitch, config, resume }: { onBack: () => v
       result={result}
       resultKey={`${gameId}-${state.moves.length}`}
       title={`오목${state.size === 15 ? ' 15줄' : ''} · ${ai ? `AI ${AI_LEVEL_NAMES[ai.level]}${ranked ? ' · 정규' : ' · 연습'}` : '2인'}`}
-      status={status}
+      status={kmShown ? <>💡 {KEY_MOMENT_TEXT[km!.kind]}</> : status}
       onBack={onBack}
       onSwitch={onSwitch}
       canUndo={!ranked && playing && state.moves.length > (ai && ai.color === 'black' ? 1 : 0) && !aiTurn}
@@ -189,6 +210,7 @@ export function OmokGame({ onBack, onSwitch, config, resume }: { onBack: () => v
       review={playing ? undefined : { at: reviewAt, total: state.moves.length, set: setReviewAt }}
       onRestart={() => {
         setReviewAt(null);
+        setKmView(false);
         setGameId((g) => g + 1);
         setTimeoutLoser(null);
         setResigned(false);
@@ -206,8 +228,9 @@ export function OmokGame({ onBack, onSwitch, config, resume }: { onBack: () => v
           disabled={!playing || aiTurn || reviewing}
           onPlay={onPlay}
           confirmMove={confirmOn}
-          ghostColor={playing && !aiTurn ? state.turn : undefined}
-          suggest={suggest}
+          ghostColor={playing && !aiTurn ? state.turn : kmShown ? myColor : undefined}
+          suggest={kmShown ? km!.better : suggest}
+          mistake={kmShown ? km!.played : null}
         />
       }
       footer={

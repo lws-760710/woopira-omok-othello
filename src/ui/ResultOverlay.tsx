@@ -8,6 +8,10 @@ export interface ResultInfo {
   subtitle?: string;
   /** 승급 같은 추가 알림 */
   badge?: string;
+  /** 진 판의 결정적 한 수 (text가 null이면 찾는 중) */
+  keyMoment?: { text: string | null; onShow?: () => void };
+  /** 결과 창을 띄우기 전 기다리는 시간 (5목 완성 연출을 먼저 보여 줄 때 길게) */
+  delayMs?: number;
 }
 
 const CONFETTI_COLORS = ['#ff6b6b', '#ffd43b', '#69db7c', '#4dabf7', '#da77f2', '#ffa94d'];
@@ -38,9 +42,9 @@ export function ResultOverlay({
       setVisible(true);
       duckMusic(result.tone === 'win' ? 2.2 : 2.7);
       playSound(result.tone === 'win' ? 'victory' : result.tone === 'lose' ? 'lose' : 'draw');
-    }, 700);
+    }, result.delayMs ?? 700);
     return () => clearTimeout(t);
-  }, [result.tone]);
+  }, [result.tone, result.delayMs]);
 
   const confetti = useMemo(
     () =>
@@ -83,6 +87,23 @@ export function ResultOverlay({
         <div className="result-title">{result.title}</div>
         {result.subtitle && <div className="result-sub">{result.subtitle}</div>}
         {result.badge && <div className="result-badge">{result.badge}</div>}
+        {result.keyMoment && (
+          <div className="key-moment">
+            <div className="key-moment-title">💡 결정적 한 수</div>
+            <div className="key-moment-text">{result.keyMoment.text ?? '판을 살펴보는 중이에요…'}</div>
+            {result.keyMoment.onShow && (
+              <button
+                className="btn soft key-moment-btn"
+                onClick={() => {
+                  setClosed(true);
+                  result.keyMoment!.onShow!();
+                }}
+              >
+                그 장면 보기
+              </button>
+            )}
+          </div>
+        )}
         <div className="result-actions">
           <button className="btn big primary" onClick={onRetry} autoFocus>
             {result.tone === 'lose' ? '다시 도전' : '한 판 더'}
