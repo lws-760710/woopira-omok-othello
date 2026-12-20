@@ -4,6 +4,7 @@ import { RulesDialog } from './RulesDialog';
 import { markRulesSeen, rulesSeen } from '../prefs';
 import type { Stone } from '../engine/common/types';
 import { useLayoutMode } from './useLayoutMode';
+import { QUICK_CHATS, type QuickKey } from '../ai/characters';
 import { ResultOverlay, type ResultInfo } from './ResultOverlay';
 
 export const stoneName = (s: Stone) => (s === 'black' ? '흑' : '백');
@@ -75,6 +76,8 @@ export function GameLayout(props: {
   status: ReactNode;
   board: ReactNode;
   onBack: () => void;
+  /** 결과 창에서 다른 게임(오목↔리버시)으로 넘어가기 */
+  onSwitch?: () => void;
   onUndo: () => void;
   onRestart: () => void;
   canUndo: boolean;
@@ -102,10 +105,13 @@ export function GameLayout(props: {
   hint?: { left: number; busy: boolean; enabled: boolean; onHint: () => void };
   /** 끝난 판 복기: 몇 번째 수까지 보여 줄지 (null이면 복기 아님) */
   review?: { at: number | null; total: number; set: (at: number | null) => void };
+  /** AI 대전 빠른 말 (정해진 문구만, 캐릭터가 받아침) */
+  quickChat?: { onSay: (key: QuickKey) => void; busy: boolean };
 }) {
   const [rulesOpen, setRulesOpen] = useState(() => !!props.game && !rulesSeen(props.game));
   const [infoOpen, setInfoOpen] = useState(false);
   const [confirm, setConfirm] = useState<ConfirmKind | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
   const [name, ...rest] = props.title.split(' · ');
   const rv = props.review;
   const layout = useLayoutMode();
@@ -182,12 +188,34 @@ export function GameLayout(props: {
                     🔍 복기
                   </button>
                 )}
+                {props.quickChat && (
+                  <button className="btn soft chat-toggle" onClick={() => setChatOpen((o) => !o)} aria-expanded={chatOpen}>
+                    💬 한마디
+                  </button>
+                )}
                 {props.info && (
                   <button className="btn soft info-toggle" onClick={() => setInfoOpen((o) => !o)} aria-expanded={infoOpen}>
                     {infoOpen ? '정보 닫기' : '📊 전적'}
                   </button>
                 )}
               </div>
+              )}
+              {chatOpen && props.quickChat && !(rv && rv.at !== null) && (
+                <div className="quick-chat" role="group" aria-label="빠른 말">
+                  {QUICK_CHATS.map((q) => (
+                    <button
+                      key={q.key}
+                      className="btn soft"
+                      disabled={props.quickChat!.busy}
+                      onClick={() => {
+                        props.quickChat!.onSay(q.key);
+                        setChatOpen(false);
+                      }}
+                    >
+                      {q.text}
+                    </button>
+                  ))}
+                </div>
               )}
               {infoOpen && layout === 'stack' && <div className="sheet-backdrop" onClick={() => setInfoOpen(false)} />}
               <div className={`side-info ${infoOpen ? 'open' : ''}`}>
@@ -206,6 +234,8 @@ export function GameLayout(props: {
           key={props.resultKey}
           result={props.result}
           onRetry={props.onRestart}
+          onHome={props.onBack}
+          onSwitch={props.onSwitch && props.game ? { label: props.game === 'omok' ? '⚪ 리버시 하러 가기' : '⚫ 오목 하러 가기', run: props.onSwitch } : undefined}
           onReview={props.review && props.review.total > 0 ? () => props.review!.set(0) : undefined}
         />
       )}
@@ -251,38 +281,143 @@ function ConfirmDialog({ kind, ranked, onCancel, onConfirm }: { kind: ConfirmKin
   );
 }
 
-/** 복기: 처음·한 수 뒤로·한 수 앞으로·끝, 몇 번째 수인지 */
+/** 복기 방식과 자동 재생 빠르기는 기기에 기억해 둔다 */
+type ReviewMode = 'manual' | 'auto';
+const REVIEW_SPEEDS = [
+  { label: '느리게', ms: 2000 },
+  { label: '보통', ms: 1100 },
+  { label: '빠르게', ms: 500 },
+] as const;
+const loadReviewPref = (): { mode: ReviewMode; speed: number } => {
+  try {
+    const v = JSON.parse(localStorage.getItem('hbs.review') ?? '{}') as { mode?: string; speed?: number };
+    return { mode: v.mode === 'auto' ? 'auto' : 'manual', speed: v.speed === 0 || v.speed === 2 ? v.speed : 1 };
+  } catch {
+    return { mode: 'manual', speed: 1 };
+  }
+};
+const saveReviewPref = (p: { mode: ReviewMode; speed: number }) => {
+  try {
+    localStorage.setItem('hbs.review', JSON.stringify(p));
+  } catch {
+    // 저장 못 해도 복기는 된다
+  }
+};
+
+/**
+ * 복기
+ * - 수동: 처음·한 수 뒤로·한 수 앞으로·끝, 막대로 원하는 수로 바로 이동 (키보드 ← →)
+ * - 자동: 정해진 빠르기로 한 수씩 저절로 둔다. 재생·일시정지(스페이스), 빠르기 3단계
+ */
 function ReviewBar({ at, total, set }: { at: number; total: number; set: (at: number | null) => void }) {
-  // 키보드 ← → 로도 넘기기
+  const [pref, setPref] = useState(loadReviewPref);
+  const [playing, setPlaying] = useState(false);
+  const mode = pref.mode;
+  const updatePref = (p: Partial<typeof pref>) => {
+    const next = { ...pref, ...p };
+    setPref(next);
+    saveReviewPref(next);
+  };
+  const go = (n: number) => {
+    setPlaying(false);
+    set(Math.max(0, Math.min(total, n)));
+  };
+  const togglePlay = () => {
+    if (playing) return setPlaying(false);
+    if (at >= total) set(0); // 끝에서 누르면 처음부터 다시
+    setPlaying(true);
+  };
+
+  // 자동 재생: 빠르기마다 한 수씩, 끝에 닿으면 멈춤
+  useEffect(() => {
+    if (mode !== 'auto' || !playing) return;
+    if (at >= total) {
+      setPlaying(false);
+      return;
+    }
+    const t = setTimeout(() => set(at + 1), REVIEW_SPEEDS[pref.speed].ms);
+    return () => clearTimeout(t);
+  }, [mode, playing, at, total, pref.speed, set]);
+
+  // 키보드: ← → 한 수, 스페이스 재생/정지(자동), Esc 복기 끝
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft') set(Math.max(0, at - 1));
-      else if (e.key === 'ArrowRight') set(Math.min(total, at + 1));
+      if (e.key === 'ArrowLeft') go(at - 1);
+      else if (e.key === 'ArrowRight') go(at + 1);
       else if (e.key === 'Escape') set(null);
+      else if (e.key === ' ' && mode === 'auto') {
+        e.preventDefault();
+        togglePlay();
+      } else return;
     };
     window.addEventListener('keydown', onKey);
     return () => window.removeEventListener('keydown', onKey);
-  }, [at, total, set]);
+  });
+
   return (
     <div className="review-bar" role="group" aria-label="복기">
-      <div className="review-nav">
-        <button className="btn soft" onClick={() => set(0)} disabled={at === 0} aria-label="처음으로">
-          ⏮
-        </button>
-        <button className="btn soft" onClick={() => set(Math.max(0, at - 1))} disabled={at === 0} aria-label="한 수 뒤로">
-          ◀
-        </button>
-        <span className="review-count">
-          <b>{at}</b> / {total}수
-        </span>
-        <button className="btn soft" onClick={() => set(Math.min(total, at + 1))} disabled={at >= total} aria-label="한 수 앞으로">
-          ▶
-        </button>
-        <button className="btn soft" onClick={() => set(total)} disabled={at >= total} aria-label="끝으로">
-          ⏭
-        </button>
+      <div className="review-mode" role="tablist" aria-label="복기 방식">
+        {(['manual', 'auto'] as const).map((m) => (
+          <button
+            key={m}
+            role="tab"
+            aria-selected={mode === m}
+            className={`btn ${mode === m ? 'primary' : 'soft'}`}
+            onClick={() => {
+              setPlaying(m === 'auto');
+              if (m === 'auto' && at >= total) set(0);
+              updatePref({ mode: m });
+            }}
+          >
+            {m === 'manual' ? '👆 수동 복기' : '▶ 자동 복기'}
+          </button>
+        ))}
       </div>
-      <button className="btn primary review-close" onClick={() => set(null)}>
+
+      <div className="review-count">
+        <b>{at}</b> / {total}수
+      </div>
+      <input
+        className="review-slider"
+        type="range"
+        min={0}
+        max={total}
+        value={at}
+        onChange={(e) => go(Number(e.target.value))}
+        aria-label="몇 번째 수로 이동"
+      />
+
+      {mode === 'manual' ? (
+        <div className="review-nav">
+          <button className="btn soft" onClick={() => go(0)} disabled={at === 0} aria-label="처음으로">
+            ⏮
+          </button>
+          <button className="btn soft" onClick={() => go(at - 1)} disabled={at === 0} aria-label="한 수 뒤로">
+            ◀
+          </button>
+          <button className="btn soft" onClick={() => go(at + 1)} disabled={at >= total} aria-label="한 수 앞으로">
+            ▶
+          </button>
+          <button className="btn soft" onClick={() => go(total)} disabled={at >= total} aria-label="끝으로">
+            ⏭
+          </button>
+        </div>
+      ) : (
+        <div className="review-auto">
+          <button className="btn primary review-play" onClick={togglePlay} aria-label={playing ? '일시정지' : '재생'}>
+            {playing ? '⏸ 일시정지' : at >= total ? '↺ 처음부터' : '▶ 재생'}
+          </button>
+          <div className="review-speed" role="radiogroup" aria-label="재생 빠르기">
+            {REVIEW_SPEEDS.map((s, i) => (
+              <button key={s.label} role="radio" aria-checked={pref.speed === i} className={`btn ${pref.speed === i ? 'on' : 'soft'}`} onClick={() => updatePref({ speed: i })}>
+                {s.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      )}
+
+      <button className="btn soft review-close" onClick={() => set(null)}>
         복기 끝
       </button>
     </div>

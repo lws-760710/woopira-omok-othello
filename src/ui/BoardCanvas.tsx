@@ -102,6 +102,8 @@ export function BoardCanvas(props: BoardCanvasProps) {
     const draw = () => {
       // 판 자리(board-wrap)의 가로·세로 중 작은 쪽에 꽉 맞춘다. 창 크기가 바뀌면 바로 따라 바뀜
       const css = Math.floor(Math.max(200, Math.min(wrap.clientWidth, wrap.clientHeight || wrap.clientWidth)));
+      // 넓은 배치에서 오른쪽 정보란 높이를 판 높이에 맞추도록 알려 준다
+      (wrap.closest('.game-main') as HTMLElement | null)?.style.setProperty('--board-px', `${css}px`);
       const dpr = window.devicePixelRatio || 1;
       if (canvas.width !== Math.round(css * dpr)) {
         canvas.style.width = `${css}px`;

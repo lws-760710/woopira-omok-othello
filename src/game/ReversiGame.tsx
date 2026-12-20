@@ -10,6 +10,7 @@ import { playSound } from '../ui/sound';
 import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
 import { useAiSpeech } from './useAiSpeech';
+import { setMusicTheme } from '../ui/music';
 import { AI_CHARACTERS } from '../ai/characters';
 import { clearSavedGame, replayReversi, saveGame } from './resume';
 import { useHintButton } from './useHintButton';
@@ -25,8 +26,13 @@ import { opponent as other } from '../engine/common/types';
 const realMoves = (s: ReversiState) => s.moves.filter((m) => m !== null).length;
 
 /** 리버시: AI 대전 또는 로컬 2인 대전 */
-export function ReversiGame({ onBack, config, resume }: { onBack: () => void; config: MatchConfig; resume?: Point[] }) {
+export function ReversiGame({ onBack, onSwitch, config, resume }: { onBack: () => void; onSwitch?: () => void; config: MatchConfig; resume?: Point[] }) {
   const [state, setState] = useState(() => (resume ? replayReversi(resume) : createReversi()));
+  // 리버시 화면에서는 리버시 곡("초록 섬"), 나가면 기본 곡으로
+  useEffect(() => {
+    setMusicTheme('reversi');
+    return () => setMusicTheme('omok');
+  }, []);
   const [showHints, setShowHints] = useState(true);
   const ai = config.ai;
   const [gameId, setGameId] = useState(0);
@@ -109,7 +115,7 @@ export function ReversiGame({ onBack, config, resume }: { onBack: () => void; co
   const scoreText = `흑 ${black} : 백 ${white}`;
   const outcome = r.kind === 'playing' ? null : r.kind === 'draw' ? 'draw' : ai && r.winner === ai.color ? 'lose' : 'win';
   const { change: rankChange, justFinishedPractice } = useRecordResult('reversi', config, outcome, gameId);
-  const aiSay = useAiSpeech(ai?.level, outcome, gameId);
+  const speech = useAiSpeech(ai?.level, outcome, gameId);
   const baseResult: ResultInfo | null =
     r.kind === 'win'
       ? ai
@@ -142,7 +148,7 @@ export function ReversiGame({ onBack, config, resume }: { onBack: () => void; co
     return {
       name: isAi ? AI_CHARACTERS[ai!.level].name : ai ? loadNickname() : `${stoneName(c)} 플레이어`,
       avatar: isAi ? AI_CHARACTERS[ai!.level].emoji : undefined,
-      say: isAi ? aiSay : undefined,
+      say: isAi ? speech.aiSay : ai ? speech.mySay : undefined,
       detail: isAi ? `AI ${AI_LEVEL_NAMES[ai!.level]} · ${stoneName(c)}` : ai ? `${rankName(loadStats().reversi.rank.step)} · ${stoneName(c)}` : stoneName(c) === '흑' ? '먼저 둠' : '나중에 둠',
       color: c,
       active: playing && state.turn === c,
@@ -169,6 +175,7 @@ export function ReversiGame({ onBack, config, resume }: { onBack: () => void; co
 
   return (
     <GameLayout
+      quickChat={ai ? { onSay: speech.sayQuick, busy: speech.chatBusy } : undefined}
       players={players}
       info={<MatchInfo game="reversi" level={ai?.level} ranked={ranked} />}
       thinking={thinking}
@@ -177,6 +184,7 @@ export function ReversiGame({ onBack, config, resume }: { onBack: () => void; co
       title={ai ? `리버시 · AI ${AI_LEVEL_NAMES[ai.level]}${ranked ? ' · 정규' : ' · 연습'}` : '리버시 · 2인'}
       status={status}
       onBack={onBack}
+      onSwitch={onSwitch}
       canUndo={!ranked && playing && humanCanUndo}
       onUndo={undo}
       game="reversi"

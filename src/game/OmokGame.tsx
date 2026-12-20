@@ -24,7 +24,7 @@ import { MatchInfo } from '../ui/MatchInfo';
 import { opponent as other } from '../engine/common/types';
 
 /** 오목: AI 대전 또는 로컬 2인 대전 */
-export function OmokGame({ onBack, config, resume }: { onBack: () => void; config: MatchConfig; resume?: Point[] }) {
+export function OmokGame({ onBack, onSwitch, config, resume }: { onBack: () => void; onSwitch?: () => void; config: MatchConfig; resume?: Point[] }) {
   const [state, setState] = useState(() => (resume ? replayOmok(resume, {}, config.boardSize ?? 19) : createOmok({}, config.boardSize ?? 19)));
   const [message, setMessage] = useState<string | null>(null);
   const [confirmOn, setConfirmOn] = useState(confirmMoveOn);
@@ -104,7 +104,7 @@ export function OmokGame({ onBack, config, resume }: { onBack: () => void; confi
   const levelName = ai ? AI_CHARACTERS[ai.level].name : '';
   const outcome = r.kind === 'playing' ? null : r.kind === 'draw' ? 'draw' : ai && r.winner === ai.color ? 'lose' : 'win';
   const { change: rankChange, justFinishedPractice } = useRecordResult('omok', config, outcome, gameId);
-  const aiSay = useAiSpeech(ai?.level, outcome, gameId);
+  const speech = useAiSpeech(ai?.level, outcome, gameId);
   const baseResult: ResultInfo | null =
     r.kind === 'win'
       ? ai
@@ -137,7 +137,7 @@ export function OmokGame({ onBack, config, resume }: { onBack: () => void; confi
     return {
       name: isAi ? AI_CHARACTERS[ai!.level].name : ai ? loadNickname() : `${stoneName(c)} 플레이어`,
       avatar: isAi ? AI_CHARACTERS[ai!.level].emoji : undefined,
-      say: isAi ? aiSay : undefined,
+      say: isAi ? speech.aiSay : ai ? speech.mySay : undefined,
       detail: isAi ? `AI ${AI_LEVEL_NAMES[ai!.level]} · ${stoneName(c)}` : ai ? `${rankName(loadStats().omok.rank.step)} · ${stoneName(c)}` : stoneName(c) === '흑' ? '먼저 둠' : '나중에 둠',
       color: c,
       active: playing && state.turn === c,
@@ -160,6 +160,7 @@ export function OmokGame({ onBack, config, resume }: { onBack: () => void; confi
 
   return (
     <GameLayout
+      quickChat={ai ? { onSay: speech.sayQuick, busy: speech.chatBusy } : undefined}
       players={players}
       info={<MatchInfo game="omok" level={ai?.level} ranked={ranked} />}
       thinking={thinking}
@@ -168,6 +169,7 @@ export function OmokGame({ onBack, config, resume }: { onBack: () => void; confi
       title={`오목${state.size === 15 ? ' 15줄' : ''} · ${ai ? `AI ${AI_LEVEL_NAMES[ai.level]}${ranked ? ' · 정규' : ' · 연습'}` : '2인'}`}
       status={status}
       onBack={onBack}
+      onSwitch={onSwitch}
       canUndo={!ranked && playing && state.moves.length > (ai && ai.color === 'black' ? 1 : 0) && !aiTurn}
       onUndo={undo}
       game="omok"
