@@ -613,3 +613,27 @@ html { background: #2b1a0c; }
   .bar-title b { font-size: 20px; }
   .mode-chip { font-size: 13px; }
 }
+
+/* ---- AI 캐릭터 말풍선 ---- */
+.player-bar { position: relative; }
+.player-stone { font-size: 1.25rem; }
+.say-bubble {
+  position: absolute; z-index: 6; left: 44px; top: calc(100% + 8px); max-width: min(80%, 320px);
+  background: #fff; color: #2b2118; border: 2px solid #e6d6bd; border-radius: 14px; padding: 6px 12px;
+  font-size: 0.95rem; font-weight: 700; box-shadow: 0 6px 16px rgba(74, 44, 20, 0.2);
+  animation: say-in 0.3s cubic-bezier(0.2, 1.4, 0.4, 1); pointer-events: none;
+}
+.say-bubble::before {
+  content: ''; position: absolute; left: 14px; top: -8px; width: 12px; height: 12px; background: #fff;
+  border-left: 2px solid #e6d6bd; border-top: 2px solid #e6d6bd; transform: rotate(45deg);
+}
+@keyframes say-in { from { opacity: 0; transform: translateY(-6px) scale(0.9); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .say-bubble { animation: none; } }
+.mi-level { font-size: 0.75rem; font-weight: 700; color: #8a5a2b; background: #f3e4cc; border-radius: 999px; padding: 1px 8px; margin-left: 4px; vertical-align: middle; }
+.setup-char { text-align: left; margin: 0; color: #6b4220; }
+/* PC 오른쪽 칸: 말풍선을 이름표 안 아래 줄에 (아래 칸을 가리지 않게) */
+.side-players .player-bar { flex-wrap: wrap; }
+.side-players .say-bubble { position: relative; left: auto; top: auto; flex-basis: 100%; max-width: none; margin-top: 8px; box-sizing: border-box; }
+/* 난이도 버튼: 얼굴 위, 이름 아래 */
+.setup .seg-item .lvl-face { display: block; font-size: 1.3rem; line-height: 1.2; }
+.setup .seg-item { white-space: nowrap; }

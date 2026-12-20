@@ -8,6 +8,8 @@ import type { ResultInfo } from '../ui/ResultOverlay';
 import { playSound } from '../ui/sound';
 import type { MatchConfig } from './types';
 import { useAiTurn } from './useAiTurn';
+import { useAiSpeech } from './useAiSpeech';
+import { AI_CHARACTERS } from '../ai/characters';
 import { clearSavedGame, replayOmok, saveGame } from './resume';
 import { useHintButton } from './useHintButton';
 import { useRecordResult } from './useRecordResult';
@@ -103,9 +105,10 @@ export function OmokGame({ onBack, config, resume }: { onBack: () => void; confi
       </>
     );
 
-  const levelName = ai ? `AI ${AI_LEVEL_NAMES[ai.level]}` : '';
+  const levelName = ai ? AI_CHARACTERS[ai.level].name : '';
   const outcome = r.kind === 'playing' ? null : r.kind === 'draw' ? 'draw' : ai && r.winner === ai.color ? 'lose' : 'win';
   const { change: rankChange, justFinishedPractice } = useRecordResult('omok', config, outcome, gameId);
+  const aiSay = useAiSpeech(ai?.level, outcome, gameId);
   const baseResult: ResultInfo | null =
     r.kind === 'win'
       ? ai
@@ -136,8 +139,10 @@ export function OmokGame({ onBack, config, resume }: { onBack: () => void; confi
   const playerOf = (c: 'black' | 'white'): PlayerInfo => {
     const isAi = !!ai && c === ai.color;
     return {
-      name: isAi ? `AI ${AI_LEVEL_NAMES[ai!.level]}` : ai ? loadNickname() : `${stoneName(c)} 플레이어`,
-      detail: isAi ? `컴퓨터 · ${stoneName(c)}` : ai ? `${rankName(loadStats().omok.rank.step)} · ${stoneName(c)}` : stoneName(c) === '흑' ? '먼저 둠' : '나중에 둠',
+      name: isAi ? AI_CHARACTERS[ai!.level].name : ai ? loadNickname() : `${stoneName(c)} 플레이어`,
+      avatar: isAi ? AI_CHARACTERS[ai!.level].emoji : undefined,
+      say: isAi ? aiSay : undefined,
+      detail: isAi ? `AI ${AI_LEVEL_NAMES[ai!.level]} · ${stoneName(c)}` : ai ? `${rankName(loadStats().omok.rank.step)} · ${stoneName(c)}` : stoneName(c) === '흑' ? '먼저 둠' : '나중에 둠',
       color: c,
       active: playing && state.turn === c,
       timer: timer && !isAi ? `⏱ ${timer.seconds}초 · 초읽기 ${timer.periods}회` : undefined,
