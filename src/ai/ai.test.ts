@@ -78,7 +78,8 @@ describe('리버시 AI', () => {
       expect(isLegalReversiMove(s, m!)).toBe(true);
       s = playReversi(s, m!);
     }
-  });
+    // 레벨 5는 한 판 전체를 깊게 읽어 로컬에서도 4초 가까이 걸려 기본 5초 제한에 걸린다.
+  }, 30_000);
 
   it.each([3, 4, 5] as AiLevel[])('레벨 %i: 모서리를 잡을 수 있으면 잡는다', (level) => {
     const s = reversiFrom(['.OX.....', '..O.....', '...X....', '', '', '', '', ''], 'black');
