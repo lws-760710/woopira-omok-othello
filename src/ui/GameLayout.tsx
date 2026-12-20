@@ -235,7 +235,7 @@ export function GameLayout(props: {
           result={props.result}
           onRetry={props.onRestart}
           onHome={props.onBack}
-          onSwitch={props.onSwitch && props.game ? { label: props.game === 'omok' ? '⚪ 리버시 하러 가기' : '⚫ 오목 하러 가기', run: props.onSwitch } : undefined}
+          onSwitch={props.onSwitch && props.game ? { label: props.game === 'omok' ? '⚪ 리버시 하기' : '⚫ 오목 하기', run: props.onSwitch } : undefined}
           onReview={props.review && props.review.total > 0 ? () => props.review!.set(0) : undefined}
         />
       )}

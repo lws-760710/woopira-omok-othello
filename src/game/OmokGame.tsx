@@ -140,6 +140,24 @@ export function OmokGame({ onBack, onSwitch, config, resume }: { onBack: () => v
 
   if (baseResult && missionsDone.length) baseResult.mission = `🎯 미션 완료: ${missionsDone.map((m) => m.text).join(', ')} · 로비에서 보상 받기`;
 
+  if (baseResult)
+    baseResult.share = {
+      game: 'omok',
+      tone: baseResult.tone,
+      title: baseResult.title,
+      line: ai
+        ? outcome === 'win'
+          ? `${withObjectParticle(levelName)} 이겼어요`
+          : `${levelName}에게 졌어요`
+        : r.kind === 'win'
+          ? `${stoneName(r.winner)} 승리`
+          : '무승부',
+      me: ai ? `${loadNickname()} · ${rankName(loadStats().omok.rank.step)}` : '흑',
+      opponent: ai ? `${AI_CHARACTERS[ai.level].emoji} ${levelName} (AI ${AI_LEVEL_NAMES[ai.level]})` : '백',
+      detail: `${state.moves.length}수 · ${state.size}줄 판${ranked ? ' · 정규 대국' : ''}`,
+      board: { size: state.size, cells: state.board, mode: 'intersection', highlight: r.kind === 'win' ? r.line : undefined, lastMove: state.moves.at(-1) },
+    };
+
   const result: ResultInfo | null =
     baseResult && justFinishedPractice
       ? { ...baseResult, badge: '🎓 연습 3판 완료! 다음 판부터는 정규 대국으로 급수를 올려요' }

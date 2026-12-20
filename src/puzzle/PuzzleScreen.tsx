@@ -77,7 +77,7 @@ export function PuzzleScreen({ onBack }: { onBack: () => void }) {
             <>
               <div className="puzzle-meta">
                 <span className="puzzle-streak" title="그날 문제를 하루 하나 이상 푼 날이 이어진 수">
-                  🔥 묘수 {streak}일 연속
+                  {streak > 0 ? `🔥 묘수 ${streak}일 연속` : '🔥 오늘 풀면 연속 시작!'}
                 </span>
                 <button className="btn soft puzzle-archive-btn" onClick={() => setListOpen(true)}>
                   📚 지난 묘수
@@ -125,7 +125,7 @@ function ArchiveList({ streak, onPick, onToday }: { streak: number; onPick: (day
       <div className="archive-head">
         <b>📚 지난 묘수 모음</b>
         <span>최근 {ARCHIVE_DAYS}일 · 지난 문제는 연습용이라 힌트 보상은 없어요</span>
-        <span className="puzzle-streak">🔥 묘수 {streak}일 연속</span>
+        <span className="puzzle-streak">{streak > 0 ? `🔥 묘수 ${streak}일 연속` : '🔥 오늘 문제를 풀면 연속 기록이 시작돼요'}</span>
       </div>
       <button className="btn primary archive-today" onClick={onToday}>
         🧩 오늘의 묘수로

@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { AI_LEVEL_NAMES, withObjectParticle } from '../ai/random';
+import { AI_LEVEL_NAMES, withAndParticle, withObjectParticle } from '../ai/random';
 import type { Point, Stone } from '../engine/common/types';
 import { opponent } from '../engine/common/types';
 import { countStones, createReversi, getLegalMoves, isLegalReversiMove, playReversi, undoReversi, type ReversiState } from '../engine/reversi/reversi';
@@ -148,6 +148,26 @@ export function ReversiGame({ onBack, onSwitch, config, resume }: { onBack: () =
     };
 
   if (baseResult && missionsDone.length) baseResult.mission = `🎯 미션 완료: ${missionsDone.map((m) => m.text).join(', ')} · 로비에서 보상 받기`;
+
+  if (baseResult)
+    baseResult.share = {
+      game: 'reversi',
+      tone: baseResult.tone,
+      title: baseResult.title,
+      line: ai
+        ? outcome === 'win'
+          ? `${withObjectParticle(levelName)} 이겼어요`
+          : outcome === 'lose'
+            ? `${levelName}에게 졌어요`
+            : `${withAndParticle(levelName)} 비겼어요`
+        : r.kind === 'win'
+          ? `${stoneName(r.winner)} 승리`
+          : '무승부',
+      me: ai ? `${loadNickname()} · ${rankName(loadStats().reversi.rank.step)}` : '흑',
+      opponent: ai ? `${AI_CHARACTERS[ai.level].emoji} ${levelName} (AI ${AI_LEVEL_NAMES[ai.level]})` : '백',
+      detail: `흑 ${black} : ${white} 백${ranked ? ' · 정규 대국' : ''}`,
+      board: { size: state.size, cells: state.board, mode: 'square' },
+    };
 
   const result: ResultInfo | null =
     baseResult && justFinishedPractice

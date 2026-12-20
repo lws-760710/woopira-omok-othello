@@ -213,7 +213,7 @@ function toCell(size: number, mode: 'intersection' | 'square', css: number, px: 
   return x >= 0 && y >= 0 && x < size && y < size ? { x, y } : null;
 }
 
-function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasProps & { ghost?: Point | null; ghostPending?: boolean }, anim: BoardAnim | null, elapsed: number, hlElapsed = WIN_FX_MS) {
+export function drawBoard(ctx: CanvasRenderingContext2D, css: number, p: BoardCanvasProps & { ghost?: Point | null; ghostPending?: boolean }, anim: BoardAnim | null, elapsed: number, hlElapsed = WIN_FX_MS) {
   const { size, mode, board } = p;
   const { pad, step, center } = layout(size, mode, css);
 

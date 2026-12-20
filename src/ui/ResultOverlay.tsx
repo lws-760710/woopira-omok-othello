@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { playSound } from './sound';
 import { duckMusic } from './music';
+import { shareResult, type ShareInfo } from './shareCard';
 
 export interface ResultInfo {
   tone: 'win' | 'lose' | 'draw';
@@ -8,6 +9,8 @@ export interface ResultInfo {
   subtitle?: string;
   /** 승급 같은 추가 알림 */
   badge?: string;
+  /** 결과 공유 카드 내용 */
+  share?: ShareInfo;
   /** 이 판으로 다 채운 일일 미션 알림 */
   mission?: string;
   /** 진 판의 결정적 한 수 (text가 null이면 찾는 중) */
@@ -38,6 +41,7 @@ export function ResultOverlay({
 }) {
   const [visible, setVisible] = useState(false);
   const [closed, setClosed] = useState(false);
+  const [shareMsg, setShareMsg] = useState<string | null>(null);
 
   useEffect(() => {
     const t = setTimeout(() => {
@@ -123,6 +127,27 @@ export function ResultOverlay({
                   {onSwitch.label}
                 </button>
               )}
+            </div>
+          )}
+          {result.share && (
+            <button
+              className="btn soft share-btn"
+              onClick={async () => {
+                setShareMsg('공유 이미지를 만드는 중…');
+                try {
+                  const r = await shareResult(result.share!);
+                  setShareMsg(r === 'saved' ? '결과 이미지를 저장하고 자랑 문구를 복사했어요. 카톡 대화창에 붙여 넣어 보내 보세요!' : null);
+                } catch {
+                  setShareMsg('공유하지 못했어요. 잠시 뒤 다시 해 주세요');
+                }
+              }}
+            >
+              📤 결과 공유하기 (카톡 등)
+            </button>
+          )}
+          {shareMsg && (
+            <div className="share-msg" role="status">
+              {shareMsg}
             </div>
           )}
           <div className="result-row small">

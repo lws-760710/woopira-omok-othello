@@ -745,3 +745,14 @@ html { background: #2b1a0c; }
 .archive-marks i { width: 14px; height: 14px; border-radius: 50%; background: #e6d6bd; }
 .archive-marks i.on { background: #2f9e44; }
 .puzzle-streak.small { font-size: 0.8rem; }
+.share-btn { width: 100%; margin-top: 2px; }
+.share-msg { font-size: 0.85em; color: #2f7d4f; font-weight: 700; text-align: center; word-break: keep-all; }
+.result-card { max-height: calc(100dvh - 24px); overflow-y: auto; }
+@media (max-height: 800px), (max-width: 420px) {
+  .result-emoji { font-size: 3rem; }
+  .result-card .key-moment { padding: 8px 10px; }
+}
+.result-row .btn { overflow: hidden; text-overflow: ellipsis; }
+.puzzle-archive > * { align-self: stretch; }
+.puzzle-archive .archive-today { align-self: center; }
+@media (max-width: 520px) { .archive-grid { grid-template-columns: 1fr 1fr; } }
